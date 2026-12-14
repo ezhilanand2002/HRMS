@@ -51,7 +51,7 @@ describe("Admin Frontend Components & Integration", () => {
     expect(pwdInput).toHaveAttribute("type", "text");
 
     fireEvent.click(screen.getByRole("tab", { name: /Payroll/i }));
-    expect(screen.getByText(/Configure INR salary structures/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Work Email")).toHaveAttribute("placeholder", "payroll@qorolabs.com");
   });
 
   it("filters and sorts DataTable rows cleanly", () => {

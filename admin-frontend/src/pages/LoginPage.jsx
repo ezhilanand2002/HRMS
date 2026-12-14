@@ -11,7 +11,6 @@ import {
   Mail,
   Quote,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
@@ -164,11 +163,8 @@ export default function LoginPage() {
 
         <div className="col-lg-7 p-4 p-md-5 d-flex flex-column justify-content-between">
           <div>
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div className="mb-2">
               <span className="text-uppercase fw-bold small text-brand">Enterprise Portal</span>
-              <span className="badge rounded-pill bg-success-subtle text-success px-2 py-1" style={{ fontSize: "0.7rem" }}>
-                ● QoroLabs Secure Workspace
-              </span>
             </div>
             <h4 className="fw-bold mb-1">Sign In to Workspace</h4>
             <p className="text-muted small mb-3">Select your portal role view and enter your credentials to continue.</p>
@@ -195,17 +191,6 @@ export default function LoginPage() {
                   </button>
                 );
               })}
-            </div>
-
-            {/* Dynamic Role Context Card */}
-            <div
-              className="rounded-3 p-2 px-3 mb-3 d-flex align-items-start gap-2 border"
-              style={{ backgroundColor: "var(--bg-subtle)", borderColor: "var(--border-color)" }}
-            >
-              <Sparkles size={15} className="text-brand mt-1 flex-shrink-0" />
-              <div className="small text-secondary" style={{ fontSize: "0.79rem" }}>
-                <strong className="text-body">{activeMode.label} Access:</strong> {activeMode.hint}
-              </div>
             </div>
 
             {errorMsg && (
@@ -302,8 +287,7 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <div className="mt-4 pt-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 text-muted" style={{ fontSize: "0.74rem" }}>
-            <span>JWT Protected • Tenant Isolated • Audit Logged</span>
+          <div className="mt-4 pt-3 border-top d-flex align-items-center justify-content-end text-muted" style={{ fontSize: "0.74rem" }}>
             <span>QoroLabs Technologies Pvt. Ltd.</span>
           </div>
         </div>
