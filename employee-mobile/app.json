@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "QoroLabs HRMS",
+    "slug": "qorolabs-hrms-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.qorolabs.hrms"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

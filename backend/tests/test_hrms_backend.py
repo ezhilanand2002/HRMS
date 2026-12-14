@@ -1,0 +1,323 @@
+"""Comprehensive backend tests for QoroLabs HRMS (MySQL-backed)."""
+import io
+from datetime import date, timedelta
+from decimal import Decimal
+from app.config.database import DatabaseConnectionError, verify_and_ensure_mysql_database
+from app.config.settings import TestingConfig
+from app.extensions import db
+from app.models.auth import User
+from app.models.employee import Employee
+from app.services.payroll_service import compute_salary_structure_totals
+from tests.conftest import auth_headers, login_as
+
+
+def test_mysql_health_and_connection_error(client):
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["database"] == "mysql"
+    assert body["db_connected"] is True
+
+    class BadConfig:
+        DB_HOST = "localhost"
+        DB_PORT = 3306
+        DB_USER = "invalid_user_xyz"
+        DB_PASSWORD = "wrong_password"
+        DB_NAME = "qorolabs_hrms_test"
+        DB_CHARSET = "utf8mb4"
+
+    try:
+        verify_and_ensure_mysql_database(BadConfig)
+        assert False, "Expected DatabaseConnectionError for bad MySQL credentials"
+    except DatabaseConnectionError as exc:
+        assert "authentication failed" in str(exc).lower() or "mysql" in str(exc).lower()
+
+
+def test_auth_login_invalid_hashing_logout_and_reset(client, app):
+    # Invalid credentials
+    bad = client.post("/api/auth/login", json={"email": "admin@qorolabs.com", "password": "WrongPassword"})
+    assert bad.status_code == 401
+    assert "Invalid email or password" in bad.get_json()["error"]
+
+    # Password hashing verification
+    with app.app_context():
+        u = User.query.filter_by(email="admin@qorolabs.com").first()
+        assert u.password_hash != "Admin@123"
+        assert u.password_hash.startswith("pbkdf2:sha256:")
+        assert u.check_password("Admin@123")
+
+    # Login + /me + Logout revocation
+    token = login_as(client, "admin@qorolabs.com", "Admin@123")
+    me_resp = client.get("/api/auth/me", headers=auth_headers(token))
+    assert me_resp.status_code == 200
+    assert me_resp.get_json()["user"]["primary_role"] == "company_admin"
+
+    out_resp = client.post("/api/auth/logout", headers=auth_headers(token))
+    assert out_resp.status_code == 200
+
+    # Revoked token must be rejected
+    revoked_resp = client.get("/api/auth/me", headers=auth_headers(token))
+    assert revoked_resp.status_code == 401
+
+    # Forgot + Reset password flow
+    forgot = client.post("/api/auth/forgot-password", json={"email": "employee@qorolabs.com"})
+    assert forgot.status_code == 200
+    reset_token = forgot.get_json()["dev_reset_token"]
+    reset = client.post("/api/auth/reset-password", json={"token": reset_token, "new_password": "NewEmployee@123"})
+    assert reset.status_code == 200
+    new_tok = login_as(client, "employee@qorolabs.com", "NewEmployee@123")
+    assert new_tok
+    # Restore original password for subsequent tests
+    client.post(
+        "/api/auth/change-password",
+        headers=auth_headers(new_tok),
+        json={"current_password": "NewEmployee@123", "new_password": "Employee@123"},
+    )
+
+
+def test_role_permissions_and_sensitive_data_protection(client):
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+    hr_tok = login_as(client, "hr@qorolabs.com", "HrManager@123")
+    pay_tok = login_as(client, "payroll@qorolabs.com", "Payroll@123")
+
+    # Employee cannot access company settings update, users list, or payroll runs
+    assert client.put("/api/companies/current", headers=auth_headers(emp_tok), json={"name": "Hacked"}).status_code == 403
+    assert client.get("/api/users", headers=auth_headers(emp_tok)).status_code == 403
+    assert client.get("/api/payroll/runs", headers=auth_headers(emp_tok)).status_code == 403
+
+    # HR Manager cannot access payroll runs or modify company admin user roles
+    assert client.get("/api/payroll/runs", headers=auth_headers(hr_tok)).status_code == 403
+    assert client.post("/api/users", headers=auth_headers(hr_tok), json={}).status_code == 403
+
+    # HR Manager does NOT see bank details in employee directory, whereas Payroll does
+    hr_emp_list = client.get("/api/employees", headers=auth_headers(hr_tok)).get_json()["items"]
+    assert "bank_account_number" not in hr_emp_list[0]
+    pay_emp_list = client.get("/api/employees", headers=auth_headers(pay_tok)).get_json()["items"]
+    assert "bank_account_number" in pay_emp_list[0]
+
+
+def test_multi_tenant_isolation(client, app):
+    qoro_tok = login_as(client, "admin@qorolabs.com", "Admin@123")
+    acme_tok = login_as(client, "acme@acmelabs.com", "AcmeAdmin@123")
+
+    qoro_emps = client.get("/api/employees", headers=auth_headers(qoro_tok)).get_json()["items"]
+    acme_emps = client.get("/api/employees", headers=auth_headers(acme_tok)).get_json()["items"]
+
+    assert all(e["employee_code"].startswith("EMP-") for e in qoro_emps)
+    assert len(acme_emps) == 1
+    assert acme_emps[0]["employee_code"] == "ACME-001"
+
+    # Cross-tenant access attempt by ID must return 404
+    qoro_emp_id = qoro_emps[0]["id"]
+    cross_get = client.get(f"/api/employees/{qoro_emp_id}", headers=auth_headers(acme_tok))
+    assert cross_get.status_code == 404
+
+    cross_put = client.put(
+        f"/api/employees/{qoro_emp_id}",
+        headers=auth_headers(acme_tok),
+        json={"first_name": "Breached"},
+    )
+    assert cross_put.status_code == 404
+
+    # Supplying forged company_id in create payload must NEVER create record in target tenant
+    res = client.post(
+        "/api/departments",
+        headers=auth_headers(acme_tok),
+        json={"name": "Acme R&D", "code": "ACRD", "company_id": 1},
+    )
+    assert res.status_code in (201, 400)
+    if res.status_code == 201:
+        assert res.get_json()["department"]["company_id"] != 1
+    qoro_depts = client.get("/api/departments", headers=auth_headers(qoro_tok)).get_json()["items"]
+    assert all(d["code"] != "ACRD" for d in qoro_depts)
+
+
+def test_employee_crud_and_file_upload_validation(client):
+    hr_tok = login_as(client, "hr@qorolabs.com", "HrManager@123")
+
+    create = client.post(
+        "/api/employees",
+        headers=auth_headers(hr_tok),
+        json={
+            "first_name": "Ananya",
+            "last_name": "Rao",
+            "email": "ananya.rao@qorolabs.com",
+            "joining_date": "2026-02-01",
+            "employment_type": "full_time",
+            "roles": ["employee"],
+        },
+    )
+    assert create.status_code == 201
+    emp = create.get_json()["employee"]
+    assert emp["employee_code"].startswith("EMP-")
+
+    # Reject disallowed executable file upload
+    bad_upload = client.post(
+        f"/api/employees/{emp['id']}/documents",
+        headers=auth_headers(hr_tok),
+        data={
+            "title": "Malicious",
+            "document_type": "other",
+            "file": (io.BytesIO(b"MZ"), "evil.exe"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert bad_upload.status_code == 400
+
+    # Valid PDF upload succeeds
+    good_upload = client.post(
+        f"/api/employees/{emp['id']}/documents",
+        headers=auth_headers(hr_tok),
+        data={
+            "title": "Offer Letter",
+            "document_type": "offer_letter",
+            "file": (io.BytesIO(b"%PDF-1.4 test"), "offer.pdf"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert good_upload.status_code == 201
+
+    # Deactivate employee
+    deact = client.delete(f"/api/employees/{emp['id']}", headers=auth_headers(hr_tok))
+    assert deact.status_code == 200
+    assert deact.get_json()["employee"]["employment_status"] == "inactive"
+
+
+def test_attendance_checkin_checkout_and_correction(client):
+    emp_tok = login_as(client, "sneha@qorolabs.com", "Employee@123")
+    mgr_tok = login_as(client, "manager@qorolabs.com", "Manager@123")
+
+    cin = client.post("/api/attendance/check-in", headers=auth_headers(emp_tok), json={"location": "Remote"})
+    assert cin.status_code == 201
+    # Duplicate check-in blocked
+    assert client.post("/api/attendance/check-in", headers=auth_headers(emp_tok), json={}).status_code == 400
+
+    cout = client.post("/api/attendance/check-out", headers=auth_headers(emp_tok), json={"note": "Done"})
+    assert cout.status_code == 200
+
+    # Submit correction and manager approves
+    corr = client.post(
+        "/api/attendance/corrections",
+        headers=auth_headers(emp_tok),
+        json={
+            "attendance_date": date.today().isoformat(),
+            "requested_check_in": f"{date.today().isoformat()}T09:00:00",
+            "requested_check_out": f"{date.today().isoformat()}T19:00:00",
+            "reason": "Worked extra hour for release",
+        },
+    )
+    assert corr.status_code == 201
+    corr_id = corr.get_json()["correction"]["id"]
+
+    rev = client.post(
+        f"/api/attendance/corrections/{corr_id}/review",
+        headers=auth_headers(mgr_tok),
+        json={"action": "approved", "reviewer_note": "Verified"},
+    )
+    assert rev.status_code == 200
+    assert rev.get_json()["correction"]["status"] == "approved"
+
+
+def test_leave_balance_overlap_and_approval_workflow(client):
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+    mgr_tok = login_as(client, "manager@qorolabs.com", "Manager@123")
+
+    types_resp = client.get("/api/leave/types", headers=auth_headers(emp_tok)).get_json()["items"]
+    annual = next(t for t in types_resp if t["code"] == "AL")
+
+    # Find next Monday -> Tuesday so it is guaranteed working days
+    d = date.today() + timedelta(days=14)
+    while d.weekday() != 0:
+        d += timedelta(days=1)
+    start_s = d.isoformat()
+    end_s = (d + timedelta(days=1)).isoformat()
+
+    bal_before = next(
+        b for b in client.get("/api/leave/balances", headers=auth_headers(emp_tok)).get_json()["items"]
+        if b["leave_type_id"] == annual["id"]
+    )
+
+    apply_resp = client.post(
+        "/api/leave/requests",
+        headers=auth_headers(emp_tok),
+        json={"leave_type_id": annual["id"], "start_date": start_s, "end_date": end_s, "reason": "Short break"},
+    )
+    assert apply_resp.status_code == 201
+    req_id = apply_resp.get_json()["leave_request"]["id"]
+    assert apply_resp.get_json()["balance"]["pending_days"] == bal_before["pending_days"] + 2.0
+
+    # Overlapping leave must be rejected
+    overlap = client.post(
+        "/api/leave/requests",
+        headers=auth_headers(emp_tok),
+        json={"leave_type_id": annual["id"], "start_date": start_s, "end_date": end_s, "reason": "Duplicate"},
+    )
+    assert overlap.status_code == 409
+
+    # Manager approves
+    approve = client.post(
+        f"/api/leave/requests/{req_id}/action",
+        headers=auth_headers(mgr_tok),
+        json={"action": "approved", "comments": "Enjoy"},
+    )
+    assert approve.status_code == 200
+    bal_after = approve.get_json()["balance"]
+    assert bal_after["pending_days"] == bal_before["pending_days"]
+    assert bal_after["used_days"] == bal_before["used_days"] + 2.0
+
+
+def test_payroll_calculations_run_and_payslip_isolation(client):
+    # Pure unit test on configurable salary structure math
+    totals = compute_salary_structure_totals(
+        Decimal("5000.00"),
+        [
+            {"code": "HRA", "name": "HRA", "component_type": "earning", "calculation_type": "percentage_of_basic", "value": 40},
+            {"code": "MED", "name": "Medical", "component_type": "earning", "calculation_type": "fixed", "value": 300},
+            {"code": "RET", "name": "Retirement", "component_type": "deduction", "calculation_type": "percentage_of_basic", "value": 5},
+        ],
+    )
+    assert totals["gross_salary"] == Decimal("7300.00")
+    assert totals["total_deductions"] == Decimal("250.00")
+    assert totals["net_salary"] == Decimal("7050.00")
+
+    pay_tok = login_as(client, "payroll@qorolabs.com", "Payroll@123")
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+    sneha_tok = login_as(client, "sneha@qorolabs.com", "Employee@123")
+
+    today = date.today()
+    gen = client.post(
+        "/api/payroll/runs/generate",
+        headers=auth_headers(pay_tok),
+        json={"month": today.month, "year": today.year},
+    )
+    assert gen.status_code == 201
+    run_id = gen.get_json()["payroll_run"]["id"]
+
+    # Approve payroll run -> publishes payslips
+    app_resp = client.post(
+        f"/api/payroll/runs/{run_id}/status",
+        headers=auth_headers(pay_tok),
+        json={"status": "approved"},
+    )
+    assert app_resp.status_code == 200
+
+    # Employee sees only their own payslips and cannot open another employee's payslip
+    emp_slips = client.get("/api/payslips", headers=auth_headers(emp_tok)).get_json()["items"]
+    sneha_slips = client.get("/api/payslips", headers=auth_headers(sneha_tok)).get_json()["items"]
+    assert len(emp_slips) >= 1
+    assert len(sneha_slips) >= 1
+    assert emp_slips[0]["employee_id"] != sneha_slips[0]["employee_id"]
+
+    forbidden_slip = client.get(f"/api/payslips/{sneha_slips[0]['id']}", headers=auth_headers(emp_tok))
+    assert forbidden_slip.status_code == 403
+
+
+def test_dashboard_analytics_and_performance_workflow(client):
+    admin_tok = login_as(client, "admin@qorolabs.com", "Admin@123")
+    dash = client.get("/api/reports/dashboard", headers=auth_headers(admin_tok))
+    assert dash.status_code == 200
+    body = dash.get_json()
+    assert body["summary"]["total_employees"] >= 8
+    assert "attendance_trend" in body["charts"]
+    assert "department_distribution" in body["charts"]
+    assert "employee_growth" in body["charts"]

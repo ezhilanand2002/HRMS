@@ -1,0 +1,113 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import api from "../services/api";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem("hrms_user");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [company, setCompany] = useState(() => {
+    try {
+      const raw = localStorage.getItem("hrms_company");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem("hrms_access_token")));
+  const [theme, setTheme] = useState(() => localStorage.getItem("hrms_theme") || "light");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("hrms_theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
+
+  const refreshProfile = async () => {
+    const token = localStorage.getItem("hrms_access_token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const { data } = await api.get("/auth/me");
+      setUser(data.user);
+      setCompany(data.company);
+      localStorage.setItem("hrms_user", JSON.stringify(data.user));
+      localStorage.setItem("hrms_company", JSON.stringify(data.company));
+    } catch {
+      localStorage.removeItem("hrms_access_token");
+      localStorage.removeItem("hrms_user");
+      localStorage.removeItem("hrms_company");
+      setUser(null);
+      setCompany(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const login = async (email, password) => {
+    const { data } = await api.post("/auth/login", { email, password });
+    localStorage.setItem("hrms_access_token", data.access_token);
+    localStorage.setItem("hrms_user", JSON.stringify(data.user));
+    localStorage.setItem("hrms_company", JSON.stringify(data.company));
+    setUser(data.user);
+    setCompany(data.company);
+    return data;
+  };
+
+  const logout = async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // ignore network error on logout
+    } finally {
+      localStorage.removeItem("hrms_access_token");
+      localStorage.removeItem("hrms_user");
+      localStorage.removeItem("hrms_company");
+      setUser(null);
+      setCompany(null);
+    }
+  };
+
+  const hasRole = (...roles) => {
+    if (!user?.roles) return false;
+    return roles.some((r) => user.roles.includes(r));
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        company,
+        setCompany,
+        loading,
+        login,
+        logout,
+        hasRole,
+        refreshProfile,
+        theme,
+        toggleTheme,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
+}

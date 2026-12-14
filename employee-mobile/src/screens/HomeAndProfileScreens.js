@@ -1,0 +1,180 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import api, { extractError } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+
+export function HomeDashboardScreen({ navigation }) {
+  const { employee, company } = useAuth();
+  const [todayAtt, setTodayAtt] = useState(null);
+  const [balances, setBalances] = useState([]);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadHome = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const [aRes, bRes, nRes] = await Promise.all([
+        api.get("/attendance/today"),
+        api.get("/leave/balances"),
+        api.get("/notifications?per_page=5"),
+      ]);
+      setTodayAtt(aRes.data.attendance);
+      setBalances(bRes.data.items || []);
+      setUnreadNotifs(nRes.data.unread_count || 0);
+    } catch {
+      // handled gracefully
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHome();
+  }, [loadHome]);
+
+  const handleCheckIn = async () => {
+    try {
+      await api.post("/attendance/check-in", { location: "Mobile App" });
+      Alert.alert("Checked In", "Your attendance check-in has been recorded.");
+      loadHome();
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    }
+  };
+
+  const handleCheckOut = async () => {
+    try {
+      await api.post("/attendance/check-out", {});
+      Alert.alert("Checked Out", "Your check-out time has been recorded.");
+      loadHome();
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    }
+  };
+
+  const quickLinks = [
+    { label: "My Profile", icon: "person-outline", route: "MyProfile" },
+    { label: "Check-In / Out", icon: "time-outline", route: "CheckInOut" },
+    { label: "Attendance History", icon: "calendar-outline", route: "AttendanceHistory" },
+    { label: "Apply Leave", icon: "airplane-outline", route: "ApplyLeave" },
+    { label: "Leave Balance", icon: "pie-chart-outline", route: "LeaveBalance" },
+    { label: "Leave History", icon: "list-outline", route: "LeaveHistory" },
+    { label: "My Payslips", icon: "document-text-outline", route: "MyPayslips" },
+    { label: "Performance", icon: "trophy-outline", route: "PerformanceFeedback" },
+    { label: "HR Requests", icon: "help-buoy-outline", route: "HRRequests" },
+    { label: "Notifications", icon: "notifications-outline", route: "Notifications", badge: unreadNotifs },
+    { label: "Settings", icon: "settings-outline", route: "Settings" },
+  ];
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ padding: 16 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadHome} />}
+    >
+      <Card style={{ backgroundColor: "#0b2231", borderColor: "#0b2231" }}>
+        <Text style={{ color: "#94a3b8", fontSize: 12 }}>{company?.name || "QoroLabs HRMS"}</Text>
+        <Text style={{ color: "#ffffff", fontSize: 20, fontWeight: "800", marginTop: 4 }}>
+          Hello, {employee?.first_name || "Employee"}!
+        </Text>
+        <Text style={{ color: "#cbd5e1", fontSize: 13, marginTop: 2 }}>
+          {employee?.employee_code} • {employee?.designation_title || "Team Member"}
+        </Text>
+      </Card>
+
+      <Card>
+        <View style={styles.rowBetween}>
+          <Text style={styles.sectionTitle}>Today's Attendance</Text>
+          {todayAtt ? <StatusPill status={todayAtt.status} /> : <StatusPill status="not_checked_in" />}
+        </View>
+        <Text style={styles.mutedText}>
+          {todayAtt?.check_in_time
+            ? `In: ${todayAtt.check_in_time.slice(11, 16)} ${todayAtt.check_out_time ? `• Out: ${todayAtt.check_out_time.slice(11, 16)} (${todayAtt.work_hours}h)` : "• Active shift"}`
+            : "Tap below to record today's check-in."}
+        </Text>
+        <View style={{ marginTop: 12 }}>
+          {!todayAtt?.check_in_time ? (
+            <PrimaryButton title="Check In Now" color={COLORS.success} onPress={handleCheckIn} />
+          ) : !todayAtt?.check_out_time ? (
+            <PrimaryButton title="Check Out Now" color={COLORS.warning} onPress={handleCheckOut} />
+          ) : (
+            <Text style={{ color: COLORS.success, fontWeight: "700", fontSize: 13 }}>Shift completed for today.</Text>
+          )}
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={styles.sectionTitle}>Leave Balance Snapshot</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+          {balances.slice(0, 3).map((b) => (
+            <View key={b.id} style={styles.balChip}>
+              <Text style={{ fontWeight: "700", fontSize: 16, color: COLORS.primary }}>{b.remaining_days}d</Text>
+              <Text style={{ fontSize: 11, color: COLORS.muted }}>{b.leave_type_name}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      <Text style={[styles.sectionTitle, { marginBottom: 8, marginTop: 4 }]}>Self-Service Modules</Text>
+      <View style={styles.grid}>
+        {quickLinks.map((item) => (
+          <TouchableOpacity key={item.route} style={styles.tile} onPress={() => navigation.navigate(item.route)}>
+            <Ionicons name={item.icon} size={22} color={COLORS.primary} />
+            <Text style={styles.tileLabel}>{item.label}</Text>
+            {item.badge > 0 && (
+              <View style={styles.badge}>
+                <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{item.badge}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
+export function MyProfileScreen() {
+  const { employee, user } = useAuth();
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
+      <Card>
+        <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.text }}>{employee?.full_name || user?.full_name}</Text>
+        <Text style={styles.mutedText}>{employee?.employee_code} • {employee?.designation_title || "Staff"}</Text>
+      </Card>
+      <Card>
+        <Text style={styles.sectionTitle}>Employment Details</Text>
+        <InfoRow label="Email" value={employee?.email || user?.email} />
+        <InfoRow label="Phone" value={employee?.phone || "—"} />
+        <InfoRow label="Department" value={employee?.department_name || "—"} />
+        <InfoRow label="Branch" value={employee?.branch_name || "—"} />
+        <InfoRow label="Manager" value={employee?.reporting_manager_name || "—"} />
+        <InfoRow label="Joining Date" value={employee?.joining_date || "—"} />
+        <InfoRow label="Status" value={employee?.employment_status || "active"} />
+      </Card>
+    </ScrollView>
+  );
+}
+
+function InfoRow({ label, value }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={{ color: COLORS.muted, fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: COLORS.text, fontSize: 13, fontWeight: "600" }}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.text },
+  mutedText: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  balChip: { flex: 1, minWidth: 90, backgroundColor: "#f8fafc", borderRadius: 10, padding: 10, borderWidth: 1, borderColor: COLORS.border },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  tile: { width: "48.5%", backgroundColor: "#fff", borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: COLORS.border, position: "relative" },
+  tileLabel: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginTop: 8 },
+  badge: { position: "absolute", top: 10, right: 10, backgroundColor: COLORS.danger, borderRadius: 99, paddingHorizontal: 6, paddingVertical: 2 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
+});
