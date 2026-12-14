@@ -44,6 +44,14 @@ describe("Admin Frontend Components & Integration", () => {
       expect(screen.getByText(/Work email is required/i)).toBeInTheDocument();
       expect(screen.getByText(/Password is required/i)).toBeInTheDocument();
     });
+
+    const pwdInput = screen.getByLabelText("Password");
+    expect(pwdInput).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getByRole("button", { name: /Show password/i }));
+    expect(pwdInput).toHaveAttribute("type", "text");
+
+    fireEvent.click(screen.getByRole("tab", { name: /Payroll/i }));
+    expect(screen.getByText(/Configure INR salary structures/i)).toBeInTheDocument();
   });
 
   it("filters and sorts DataTable rows cleanly", () => {

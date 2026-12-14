@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { COLORS, PrimaryButton } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import { extractError } from "../services/api";
@@ -21,6 +22,7 @@ export function LoginScreen() {
   const { login } = useAuth();
   const [email, setEmail] = useState("employee@qorolabs.com");
   const [password, setPassword] = useState("Employee@123");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -61,13 +63,18 @@ export function LoginScreen() {
         />
 
         <Text style={styles.label}>Password</Text>
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          placeholder="Enter password"
-        />
+        <View style={styles.passwordWrap}>
+          <TextInput
+            style={styles.passwordInput}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+            placeholder="Enter password"
+          />
+          <TouchableOpacity onPress={() => setShowPassword((p) => !p)} style={styles.eyeBtn}>
+            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={COLORS.muted} />
+          </TouchableOpacity>
+        </View>
 
         <PrimaryButton title={submitting ? "Signing In..." : "Sign In"} onPress={handleLogin} disabled={submitting} style={{ marginTop: 8 }} />
       </View>
@@ -87,5 +94,8 @@ const styles = StyleSheet.create({
   subHeading: { fontSize: 13, color: COLORS.muted, marginBottom: 18, marginTop: 4 },
   label: { fontSize: 12, fontWeight: "600", color: COLORS.text, marginBottom: 6 },
   input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 11, marginBottom: 14, fontSize: 14, backgroundColor: "#f8fafc" },
+  passwordWrap: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, marginBottom: 14, backgroundColor: "#f8fafc" },
+  passwordInput: { flex: 1, padding: 11, fontSize: 14 },
+  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
   errorText: { color: COLORS.danger, fontSize: 13, marginBottom: 12, fontWeight: "600" },
 });
