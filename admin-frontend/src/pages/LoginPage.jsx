@@ -1,19 +1,11 @@
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
-import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { Lock, Mail, Quote, ShieldCheck } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { ModalDialog } from "../components/ModalDialog";
-
-const DEMO_ACCOUNTS = [
-  { label: "Company Admin", email: "admin@qorolabs.com", pass: "Admin@123" },
-  { label: "HR Manager", email: "hr@qorolabs.com", pass: "HrManager@123" },
-  { label: "Team Lead", email: "manager@qorolabs.com", pass: "Manager@123" },
-  { label: "Payroll / Finance", email: "payroll@qorolabs.com", pass: "Payroll@123" },
-  { label: "Employee", email: "employee@qorolabs.com", pass: "Employee@123" },
-];
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -30,7 +22,6 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm();
 
@@ -86,27 +77,21 @@ export default function LoginPage() {
               </div>
               <span className="fs-5 fw-bold">QoroLabs HRMS</span>
             </div>
-            <h2 className="fw-bold mb-3">Starting from your Dream Team</h2>
-            <p className="opacity-75 small">
-              High-performance Enterprise People, Attendance, Leave, Performance, Recruitment & Payroll Platform backed by MySQL 8.x.
+            <h2 className="fw-bold mb-3">Empowering People. Elevating Workplaces.</h2>
+            <p className="opacity-75 small lh-base">
+              At QoroLabs Technologies, we build people-first enterprise software that brings clarity to attendance, leave, payroll, and talent growth—so teams can focus on meaningful work.
             </p>
           </div>
-          <div className="mt-4">
-            <div className="small fw-semibold text-uppercase opacity-75 mb-2">Quick Demo Role Login</div>
-            <div className="d-flex flex-wrap gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  className="btn btn-sm btn-light text-dark fw-semibold"
-                  onClick={() => {
-                    setValue("email", acc.email);
-                    setValue("password", acc.pass);
-                  }}
-                >
-                  {acc.label}
-                </button>
-              ))}
+          <div
+            className="mt-4 p-3 rounded-3 border border-white border-opacity-25"
+            style={{ backgroundColor: "rgba(255, 255, 255, 0.08)" }}
+          >
+            <Quote size={18} className="mb-2" style={{ color: "#ff8590" }} />
+            <p className="small fst-italic mb-2 lh-base" style={{ color: "rgba(255, 255, 255, 0.92)" }}>
+              "Great organizations aren't built by processes alone — they thrive when every person feels valued, trusted, and empowered to do their best work."
+            </p>
+            <div className="fw-semibold" style={{ fontSize: "0.75rem", color: "#ff8590" }}>
+              — QoroLabs Technologies • People &amp; Culture
             </div>
           </div>
         </div>
