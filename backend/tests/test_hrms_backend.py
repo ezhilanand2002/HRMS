@@ -233,7 +233,7 @@ def test_leave_balance_overlap_and_approval_workflow(client):
     end_s = (d + timedelta(days=1)).isoformat()
 
     bal_before = next(
-        b for b in client.get("/api/leave/balances", headers=auth_headers(emp_tok)).get_json()["items"]
+        b for b in client.get(f"/api/leave/balances?year={d.year}", headers=auth_headers(emp_tok)).get_json()["items"]
         if b["leave_type_id"] == annual["id"]
     )
 
