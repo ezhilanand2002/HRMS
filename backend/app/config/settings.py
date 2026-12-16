@@ -41,6 +41,11 @@ class BaseConfig:
     }
 
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+    _AUTO_VERCEL_ORIGINS = [
+        f"https://{host}"
+        for host in (os.getenv("VERCEL_URL"), os.getenv("VERCEL_PROJECT_PRODUCTION_URL"))
+        if host
+    ]
     CORS_ORIGINS = [
         o.strip()
         for o in os.getenv(
@@ -48,9 +53,10 @@ class BaseConfig:
             f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')},http://127.0.0.1:5173,http://localhost:8081,http://localhost:19006",
         ).split(",")
         if o.strip()
-    ]
+    ] + _AUTO_VERCEL_ORIGINS
 
-    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", str(BASE_DIR / "uploads"))
+    _DEFAULT_UPLOAD_DIR = "/tmp/hrms_uploads" if os.getenv("VERCEL") else str(BASE_DIR / "uploads")
+    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", _DEFAULT_UPLOAD_DIR)
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB
     ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "doc", "docx", "csv"}
 
