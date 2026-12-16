@@ -4,7 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 20000,
+  timeout: 60000,
 });
 
 api.interceptors.request.use((config) => {
@@ -38,6 +38,9 @@ export function getErrorMessage(err, fallback = "Something went wrong. Please tr
       return `${err.response.data.error} ${msg}`;
     }
     return err.response.data.error;
+  }
+  if (!err?.response) {
+    return `Cannot reach backend (${API_BASE_URL}). Verify the backend server is running and CORS/MySQL are configured.`;
   }
   return err?.message || fallback;
 }

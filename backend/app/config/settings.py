@@ -1,5 +1,6 @@
 """Environment-driven application configuration for QoroLabs HRMS."""
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -47,13 +48,13 @@ class BaseConfig:
         if host
     ]
     CORS_ORIGINS = [
-        o.strip()
+        o.strip().rstrip("/")
         for o in os.getenv(
             "CORS_ORIGINS",
             f"{os.getenv('FRONTEND_URL', 'http://localhost:5173')},http://127.0.0.1:5173,http://localhost:8081,http://localhost:19006",
         ).split(",")
         if o.strip()
-    ] + _AUTO_VERCEL_ORIGINS
+    ] + _AUTO_VERCEL_ORIGINS + [re.compile(r"^https://[a-zA-Z0-9-]+\.vercel\.app$")]
 
     _DEFAULT_UPLOAD_DIR = "/tmp/hrms_uploads" if os.getenv("VERCEL") else str(BASE_DIR / "uploads")
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", _DEFAULT_UPLOAD_DIR)
