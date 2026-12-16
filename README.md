@@ -218,6 +218,22 @@ npm run build
 
 ---
 
+## Cloud Deployment (Vercel + Render / Railway + Managed MySQL)
+
+1. **Managed MySQL 8 Database** (Railway, Aiven, or AWS RDS):
+   - Create a MySQL 8 database named `qorolabs_hrms` and run migrations + seed once:
+     ```bash
+     python -m flask --app run db upgrade
+     python -m flask --app run seed
+     ```
+2. **Backend API (`backend/`)** — Deploy to **Render** (using [`render.yaml`](render.yaml)) or **Railway** (using [`backend/Procfile`](backend/Procfile) and [`backend/wsgi.py`](backend/wsgi.py)):
+   - Set `FLASK_ENV=production`, `DEBUG=False`, strong `SECRET_KEY` & `JWT_SECRET_KEY`, `DB_*` credentials, `FRONTEND_URL`, and `CORS_ORIGINS`.
+3. **Admin Dashboard (`admin-frontend/`)** — Deploy to **Vercel**:
+   - Set **Root Directory** to `admin-frontend` ([`vercel.json`](admin-frontend/vercel.json) handles React Router SPA rewrites).
+   - Set Environment Variable: `VITE_API_URL=https://<your-backend-domain>/api`.
+
+---
+
 ## Documentation & Database Artifacts
 
 - [Architecture Overview](docs/architecture.md)
