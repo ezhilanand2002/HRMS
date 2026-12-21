@@ -4,18 +4,31 @@ A full-stack, multi-tenant, role-based **Human Resource Management System (HRMS)
 
 ---
 
+## Live Deployment
+
+- **Admin Web Dashboard (Vercel):** https://qorolabs-hrms-two.vercel.app
+- **Backend API Base URL (Render):** https://qorolabs-hrms-api.onrender.com/api
+- **API Health Check:** https://qorolabs-hrms-api.onrender.com/api/health
+- **Database:** Cloud MySQL 8.x (Filess.io)
+
+> **Note:** The backend is deployed on Render's free tier, so the first API request after inactivity may take ~30–50 seconds while the server wakes up. See [Roles & Demo Credentials](#roles--demo-credentials) below to sign in and explore each role.
+
+---
+
 ## Table of Contents
 
-1. [Key Features & Modules](#key-features--modules)
-2. [Technology Stack](#technology-stack)
-3. [Project Structure](#project-structure)
-4. [Prerequisites](#prerequisites)
-5. [Installation & Database Setup](#installation--database-setup)
-6. [Running the Applications](#running-the-applications)
-7. [Roles & Demo Credentials](#roles--demo-credentials)
-8. [Multi-Tenant & Security Architecture](#multi-tenant--security-architecture)
-9. [Running Tests](#running-tests)
-10. [Documentation & Database Artifacts](#documentation--database-artifacts)
+1. [Live Deployment](#live-deployment)
+2. [Key Features & Modules](#key-features--modules)
+3. [Technology Stack](#technology-stack)
+4. [Project Structure](#project-structure)
+5. [Prerequisites](#prerequisites)
+6. [Installation & Database Setup](#installation--database-setup)
+7. [Running the Applications](#running-the-applications)
+8. [Roles & Demo Credentials](#roles--demo-credentials)
+9. [Multi-Tenant & Security Architecture](#multi-tenant--security-architecture)
+10. [Running Tests](#running-tests)
+11. [Cloud Deployment](#cloud-deployment-vercel--render--railway--managed-mysql)
+12. [Documentation & Database Artifacts](#documentation--database-artifacts)
 
 ---
 
