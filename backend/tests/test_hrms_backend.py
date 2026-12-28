@@ -475,3 +475,68 @@ def test_validation_phone_search_avatar_holidays_and_pagination(client):
     assert any(h["name"] == "Makar Sankranti" for h in emp_hols)
 
 
+def test_data_consistency_absent_timing_and_payroll_parity(client, app):
+    from datetime import datetime as dt_cls
+    from app.models.auth import Company
+    from app.services.attendance_service import compute_attendance_metrics
+
+    # Attendance timing scenarios: normal, late, early, cross-midnight (#24)
+    with app.app_context():
+        comp = db.session.get(Company, 1)
+        m_norm = compute_attendance_metrics(comp, dt_cls(2026, 12, 16, 9, 0), dt_cls(2026, 12, 16, 18, 0))
+        assert m_norm["late_minutes"] == 0 and m_norm["early_departure_minutes"] == 0 and m_norm["work_minutes"] == 540
+
+        m_late = compute_attendance_metrics(comp, dt_cls(2026, 12, 16, 9, 30), dt_cls(2026, 12, 16, 18, 0))
+        assert m_late["late_minutes"] == 30 and m_late["status"] == "present"
+
+        m_early = compute_attendance_metrics(comp, dt_cls(2026, 12, 16, 9, 0), dt_cls(2026, 12, 16, 17, 0))
+        assert m_early["early_departure_minutes"] == 60
+
+        m_midnight = compute_attendance_metrics(comp, dt_cls(2026, 12, 16, 22, 0), dt_cls(2026, 12, 17, 6, 0))
+        assert m_midnight["work_minutes"] == 480 and m_midnight["status"] == "present"
+
+    admin_tok = login_as(client, "admin@qorolabs.com", "Admin@123")
+    pay_tok = login_as(client, "payroll@qorolabs.com", "Payroll@123")
+
+    # Dashboard vs Absent Today parity & Dec 15-21 coverage (#14, #17, #18)
+    dash_2026_12 = client.get("/api/reports/dashboard?month=12&year=2026", headers=auth_headers(admin_tok)).get_json()
+    absent_today_res = client.get("/api/attendance/absent", headers=auth_headers(admin_tok)).get_json()
+    assert dash_2026_12["summary"]["absent_today"] == absent_today_res["pagination"]["total"]
+
+    trend_dates = {row["iso_date"]: row for row in dash_2026_12["charts"]["attendance_trend"]}
+    for d_iso in ("2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"):
+        assert d_iso in trend_dates
+        assert trend_dates[d_iso]["absent"] >= 0
+    # Dec 25 holiday must not appear as absent (#26)
+    if "2026-12-25" in trend_dates:
+        assert trend_dates["2026-12-25"]["absent"] == 0
+
+    # Leave counts parity between Dashboard and Leave Management (#15)
+    yr = dash_2026_12["filters"]["year"]
+    leave_list_res = client.get(f"/api/leave/requests?year={yr}", headers=auth_headers(admin_tok)).get_json()
+    assert dash_2026_12["summary"]["pending_leave_approvals"] == leave_list_res["summary"]["pending"]
+    pending_filtered = client.get(f"/api/leave/requests?year={yr}&status=pending", headers=auth_headers(admin_tok)).get_json()
+    assert dash_2026_12["summary"]["leave_counts"]["pending"] == pending_filtered["pagination"]["total"]
+
+    # Year filter changes data (#16)
+    dash_2025 = client.get("/api/reports/dashboard?month=12&year=2025", headers=auth_headers(admin_tok)).get_json()
+    assert dash_2025["summary"]["monthly_payroll"] == 0.0
+
+    # Admin vs Payroll Finance payroll net parity (#31) and Payroll Finance read-only leave (#28)
+    adm_pay = client.get("/api/reports/dashboard?month=11&year=2026", headers=auth_headers(admin_tok)).get_json()
+    fin_pay = client.get("/api/reports/dashboard?month=11&year=2026", headers=auth_headers(pay_tok)).get_json()
+    assert adm_pay["summary"]["monthly_payroll"] == fin_pay["summary"]["monthly_payroll"]
+    assert adm_pay["charts"]["payroll_overview"] == fin_pay["charts"]["payroll_overview"]
+
+    fin_leaves = client.get("/api/leave/requests", headers=auth_headers(pay_tok))
+    assert fin_leaves.status_code == 200
+    assert len(fin_leaves.get_json()["items"]) >= 1
+    req_id = fin_leaves.get_json()["items"][0]["id"]
+    assert client.post(
+        f"/api/leave/requests/{req_id}/action",
+        headers=auth_headers(pay_tok),
+        json={"action": "approved"},
+    ).status_code == 403
+
+
+

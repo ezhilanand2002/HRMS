@@ -1,4 +1,4 @@
-"""Leave balance calculation, policy checks, and workflow service."""
+"""Leave balance calculation, policy checks, consistency summary, and workflow service."""
 from datetime import date, timedelta
 from decimal import Decimal
 from app.extensions import db
@@ -18,9 +18,6 @@ def calculate_leave_days(
     branch_id: int | None = None,
 ) -> float:
     """Calculate working leave days excluding company non-working days and public holidays."""
-    if is_half_day:
-        return 0.5
-
     work_days = set(company.work_week_days or ["Mon", "Tue", "Wed", "Thu", "Fri"])
     holiday_dates = {
         h.holiday_date
@@ -32,6 +29,12 @@ def calculate_leave_days(
         ).all()
         if (h.branch_id is None or h.branch_id == branch_id)
     }
+
+    if is_half_day:
+        day_name = WEEKDAY_NAMES[start_date.weekday()]
+        if day_name not in work_days or start_date in holiday_dates:
+            return 0.0
+        return 0.5
 
     days_count = 0
     cur = start_date
@@ -100,3 +103,69 @@ def validate_no_overlapping_leave(
     if exclude_request_id:
         query = query.filter(LeaveRequest.id != exclude_request_id)
     return query.first() is None
+
+
+def get_leave_summary(
+    company_id: int,
+    emp_ids: list[int],
+    year: int | None = None,
+    month: int | None = None,
+    status_filter: str = "",
+) -> dict:
+    """
+    Authoritative leave counter and type breakdown shared between Dashboard and Leave Management.
+    """
+    if not emp_ids:
+        return {
+            "counts": {"pending": 0, "approved": 0, "rejected": 0, "cancelled": 0, "total": 0},
+            "days": {"pending": 0.0, "approved": 0.0, "rejected": 0.0, "total": 0.0},
+            "by_type": [],
+        }
+
+    q = LeaveRequest.query.filter(
+        LeaveRequest.company_id == company_id,
+        LeaveRequest.employee_id.in_(emp_ids),
+    )
+    if year:
+        q = q.filter(db.extract("year", LeaveRequest.start_date) == year)
+    if month:
+        q = q.filter(db.extract("month", LeaveRequest.start_date) == month)
+    if status_filter:
+        q = q.filter(LeaveRequest.status == status_filter)
+
+    rows = q.all()
+    counts = {"pending": 0, "approved": 0, "rejected": 0, "cancelled": 0, "total": 0}
+    days_sum = {"pending": 0.0, "approved": 0.0, "rejected": 0.0, "total": 0.0}
+    by_type: dict[str, dict] = {}
+
+    for lr in rows:
+        counts["total"] += 1
+        d_val = float(lr.total_days or 0)
+        if lr.status in counts:
+            counts[lr.status] += 1
+        if lr.status in ("pending", "approved", "rejected"):
+            days_sum[lr.status] += d_val
+            days_sum["total"] += d_val
+
+        t_name = lr.leave_type.name if lr.leave_type else "Other"
+        bucket = by_type.setdefault(
+            t_name,
+            {
+                "name": t_name,
+                "approved": 0.0,
+                "pending": 0.0,
+                "rejected": 0.0,
+                "approved_count": 0,
+                "pending_count": 0,
+                "rejected_count": 0,
+            },
+        )
+        if lr.status in ("approved", "pending", "rejected"):
+            bucket[lr.status] += d_val
+            bucket[f"{lr.status}_count"] += 1
+
+    return {
+        "counts": counts,
+        "days": {k: round(v, 2) for k, v in days_sum.items()},
+        "by_type": list(by_type.values()),
+    }
