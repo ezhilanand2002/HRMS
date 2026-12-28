@@ -487,7 +487,7 @@ export default function DashboardPage() {
                     className="btn btn-primary btn-sm px-3"
                     onClick={() => navigate(`/recruitment?job_id=${job.id}`)}
                   >
-                    View Applicants ({job.applicant_count || 0})
+                    View Applicants ({job.candidate_count ?? job.applicant_count ?? 0})
                   </button>
                 </div>
               ))}

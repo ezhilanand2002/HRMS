@@ -241,10 +241,12 @@ export default function EmployeeProfilePage() {
             </div>
           </div>
         </div>
-        <div className="px-4 pb-3 d-flex flex-wrap align-items-end justify-content-between gap-3" style={{ marginTop: -36 }}>
-          <div className="d-flex align-items-end gap-3 position-relative" style={{ zIndex: 2 }}>
-            <AuthAvatar employeeId={emp.id} avatarUrl={emp.avatar_url} firstName={emp.first_name} lastName={emp.last_name} size={84} />
-            <div className="pb-1">
+        <div className="px-4 pb-3 pt-2 d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-start gap-3 position-relative" style={{ zIndex: 2 }}>
+            <div style={{ marginTop: -42 }}>
+              <AuthAvatar employeeId={emp.id} avatarUrl={emp.avatar_url} firstName={emp.first_name} lastName={emp.last_name} size={84} />
+            </div>
+            <div>
               <div className="fw-bold">{emp.employee_code}</div>
               <div className="text-muted small">{emp.work_location || "Office"} • {emp.branch_name || "HQ"}</div>
               {canEditPersonal && (
