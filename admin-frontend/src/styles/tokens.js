@@ -1,0 +1,25 @@
+export const HRMS_THEME = {
+  brand: {
+    purple: "#A30AD6",
+    purpleHover: "#8907B5",
+    purpleSoft: "#F9ECFD",
+    plum: "#2E0854",
+    plumHover: "#1F043A",
+    plumDark: "#1B0436",
+    amber: "#F59E0B",
+    amberBg: "#FDE68A",
+    amberText: "#451A03",
+  },
+  pastel: {
+    mintBg: "#EEFAF5",
+    mintBorder: "#C6F6E1",
+    skyBg: "#EEF8FE",
+    skyBorder: "#CCE8FC",
+    amberBg: "#FFF8EB",
+    amberBorder: "#FDE68A",
+    lilacBg: "#FDF2FF",
+    lilacBorder: "#F2CEFC",
+  },
+  chartColors: ["#A30AD6", "#2E0854", "#0EA5E9", "#10B981", "#F59E0B", "#EC4899"],
+  darkChartColors: ["#D264F7", "#A855F7", "#38BDF8", "#34D399", "#FBBF24", "#F472B6"],
+};
