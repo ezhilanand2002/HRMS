@@ -1,7 +1,7 @@
 """Authentication, Role-Based Access Control, and Multi-Tenant Isolation middleware."""
 from functools import wraps
 from flask import abort, g, jsonify, make_response
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
 from app.extensions import db
 from app.models.auth import User
 
@@ -41,6 +41,10 @@ def load_current_user() -> User:
     user = db.session.get(User, user_id)
     if not user or not user.is_active or user.is_locked:
         abort(make_response(jsonify({"error": "User account is inactive, locked, or missing."}), 401))
+
+    claims = get_jwt() or {}
+    if int(claims.get("token_version", 1)) != int(user.token_version or 1):
+        abort(make_response(jsonify({"error": "Session has been invalidated. Please sign in again."}), 401))
 
     g.current_user = user
     g.company_id = user.company_id

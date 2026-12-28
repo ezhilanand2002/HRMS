@@ -321,3 +321,65 @@ def test_dashboard_analytics_and_performance_workflow(client):
     assert "attendance_trend" in body["charts"]
     assert "department_distribution" in body["charts"]
     assert "employee_growth" in body["charts"]
+
+
+def test_refresh_token_revocation_and_user_management(client, app):
+    from app.extensions import REVOKED_JTIS
+    from app.models.organization import Department
+
+    # Login returns both access_token and refresh_token without requiring category
+    login_resp = client.post("/api/auth/login", json={"email": "employee@qorolabs.com", "password": "Employee@123"})
+    assert login_resp.status_code == 200
+    tokens = login_resp.get_json()
+    acc_tok = tokens["access_token"]
+    ref_tok = tokens["refresh_token"]
+
+    # Refresh token returns a fresh valid access_token
+    ref_resp = client.post("/api/auth/refresh", headers=auth_headers(ref_tok))
+    assert ref_resp.status_code == 200
+    new_acc = ref_resp.get_json()["access_token"]
+    assert client.get("/api/auth/me", headers=auth_headers(new_acc)).status_code == 200
+
+    # Logout with refresh_token revokes both access and refresh persistently in DB
+    out = client.post("/api/auth/logout", headers=auth_headers(new_acc), json={"refresh_token": ref_tok})
+    assert out.status_code == 200
+    REVOKED_JTIS.clear()  # Prove DB RevokedToken enforcement works even after memory cache clear
+    assert client.get("/api/auth/me", headers=auth_headers(new_acc)).status_code == 401
+    assert client.post("/api/auth/refresh", headers=auth_headers(ref_tok)).status_code == 401
+
+    # Non-Admin receives 403 on User Management endpoints (#21)
+    hr_tok = login_as(client, "hr@qorolabs.com", "HrManager@123")
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+    assert client.get("/api/users", headers=auth_headers(hr_tok)).status_code == 403
+    assert client.get("/api/users", headers=auth_headers(emp_tok)).status_code == 403
+    assert client.get("/api/roles", headers=auth_headers(hr_tok)).status_code == 403
+
+    # Admin updates user department & deactivates user -> existing tokens immediately fail (#21)
+    admin_tok = login_as(client, "admin@qorolabs.com", "Admin@123")
+    sneha_login = client.post("/api/auth/login", json={"email": "sneha@qorolabs.com", "password": "Employee@123"}).get_json()
+    sneha_acc = sneha_login["access_token"]
+    sneha_ref = sneha_login["refresh_token"]
+    sneha_uid = sneha_login["user"]["id"]
+
+    with app.app_context():
+        dept = Department.query.filter_by(company_id=1).first()
+        dept_id = dept.id
+
+    upd = client.put(
+        f"/api/users/{sneha_uid}",
+        headers=auth_headers(admin_tok),
+        json={"department_id": dept_id, "is_active": False},
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["user"]["department_id"] == dept_id
+    assert upd.get_json()["user"]["is_active"] is False
+
+    # Deactivated user's existing access + refresh tokens and login are blocked
+    assert client.get("/api/auth/me", headers=auth_headers(sneha_acc)).status_code == 401
+    assert client.post("/api/auth/refresh", headers=auth_headers(sneha_ref)).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "sneha@qorolabs.com", "password": "Employee@123"}).status_code == 403
+
+    # Reactivate for clean state
+    react = client.put(f"/api/users/{sneha_uid}", headers=auth_headers(admin_tok), json={"is_active": True})
+    assert react.status_code == 200
+

@@ -126,6 +126,7 @@ class User(TimestampMixin, TenantMixin, db.Model):
     full_name = db.Column(db.String(150), nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     is_locked = db.Column(db.Boolean, nullable=False, default=False)
+    token_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     reset_token = db.Column(db.String(128))
     reset_token_expires_at = db.Column(db.DateTime)
     last_login_at = db.Column(db.DateTime)
@@ -176,6 +177,15 @@ class User(TimestampMixin, TenantMixin, db.Model):
             "permissions": self.permission_codes,
             "employee_id": self.employee.id if self.employee else None,
             "employee_code": self.employee.employee_code if self.employee else None,
+            "department_id": self.employee.department_id if self.employee else None,
+            "department_name": self.employee.department.name if self.employee and self.employee.department else None,
+            "designation_id": self.employee.designation_id if self.employee else None,
+            "designation_title": self.employee.designation.title if self.employee and self.employee.designation else None,
+            "branch_id": self.employee.branch_id if self.employee else None,
+            "branch_name": self.employee.branch.name if self.employee and self.employee.branch else None,
+            "phone": self.employee.phone if self.employee else None,
+            "employment_status": self.employee.employment_status if self.employee else None,
+            "avatar_url": self.employee.avatar_url if self.employee else None,
             "last_login_at": self.last_login_at.isoformat() if self.last_login_at else None,
             "preferences": self.preferences or {},
             "created_at": self.created_at.isoformat() if self.created_at else None,
@@ -228,3 +238,14 @@ class AuditLog(db.Model):
             "ip_address": self.ip_address,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class RevokedToken(db.Model):
+    __tablename__ = "revoked_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    token_type = db.Column(db.String(16), nullable=False, default="access")
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    expires_at = db.Column(db.DateTime, nullable=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)

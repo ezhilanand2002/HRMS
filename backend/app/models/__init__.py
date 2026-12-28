@@ -1,5 +1,5 @@
 """Export all SQLAlchemy models for migrations and application code."""
-from app.models.auth import AuditLog, Company, Permission, Role, RolePermission, User, UserRole
+from app.models.auth import AuditLog, Company, Permission, RevokedToken, Role, RolePermission, User, UserRole
 from app.models.organization import Branch, Department, Designation, Holiday
 from app.models.employee import Employee, EmployeeDocument
 from app.models.attendance import Attendance, AttendanceCorrection
@@ -29,6 +29,7 @@ __all__ = [
     "RolePermission",
     "UserRole",
     "AuditLog",
+    "RevokedToken",
     "Department",
     "Designation",
     "Branch",

@@ -174,12 +174,15 @@ class PayrollItem(TimestampMixin, TenantMixin, db.Model):
 
 class Payslip(TimestampMixin, TenantMixin, db.Model):
     __tablename__ = "payslips"
+    __table_args__ = (
+        db.UniqueConstraint("company_id", "payslip_number", name="uq_company_payslip_number"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     payroll_item_id = db.Column(db.Integer, db.ForeignKey("payroll_items.id", ondelete="CASCADE"), nullable=False, unique=True)
     payroll_run_id = db.Column(db.Integer, db.ForeignKey("payroll_runs.id", ondelete="CASCADE"), nullable=False, index=True)
     employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
-    payslip_number = db.Column(db.String(60), unique=True, nullable=False)
+    payslip_number = db.Column(db.String(60), nullable=False)
     month = db.Column(db.Integer, nullable=False)
     year = db.Column(db.Integer, nullable=False)
     gross_pay = db.Column(db.Numeric(12, 2), nullable=False)

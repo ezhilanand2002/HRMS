@@ -10,6 +10,7 @@ def validate_payload(schema_cls, data: dict):
 class LoginSchema(Schema):
     email = fields.Email(required=True, error_messages={"required": "Email is required.", "invalid": "Enter a valid email address."})
     password = fields.Str(required=True, validate=validate.Length(min=1, error="Password is required."))
+    company_slug = fields.Str(allow_none=True, load_default=None)
 
 
 class ForgotPasswordSchema(Schema):

@@ -34,7 +34,13 @@ def create_app(env_name: str | None = None, verify_db: bool = True) -> Flask:
 
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(_jwt_header, jwt_payload):
-        return jwt_payload.get("jti") in REVOKED_JTIS
+        jti = jwt_payload.get("jti")
+        if not jti:
+            return False
+        if jti in REVOKED_JTIS:
+            return True
+        from app.models.auth import RevokedToken
+        return RevokedToken.query.filter_by(jti=jti).first() is not None
 
     @jwt.unauthorized_loader
     def handle_missing_jwt(err):

@@ -1,4 +1,5 @@
 """Employee and EmployeeDocument models."""
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from app.extensions import db
 from app.models.base import TimestampMixin, TenantMixin
 
@@ -51,6 +52,7 @@ class Employee(TimestampMixin, TenantMixin, db.Model):
     bank_ifsc_swift = db.Column(db.String(40))
     tax_id = db.Column(db.String(50))
     avatar_url = db.Column(db.String(300))
+    avatar_data = db.Column(db.Text().with_variant(MEDIUMTEXT, "mysql"))
 
     user = db.relationship("User", back_populates="employee")
     department = db.relationship("Department", back_populates="employees")
