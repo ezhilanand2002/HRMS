@@ -256,6 +256,8 @@ h1, h2, h3, h4, h5, h6, .hrms-heading {
 .hrms-shell {
   display: flex;
   min-height: 100vh;
+  max-width: 100vw;
+  overflow-x: clip;
 }
 
 .hrms-sidebar {
@@ -415,6 +417,12 @@ h1, h2, h3, h4, h5, h6, .hrms-heading {
   align-items: center;
   gap: 0.3rem;
   color: #1a102b;
+  max-width: 100%;
+}
+
+.hrms-segmented-bar > div {
+  min-width: 0;
+  max-width: 100%;
 }
 
 [data-theme="dark"] .hrms-segmented-bar {

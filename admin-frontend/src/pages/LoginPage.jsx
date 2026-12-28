@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Lock, Mail, Quote, ShieldCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, Moon, Quote, ShieldCheck, Sun } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
 import { getLandingRouteForUser, useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { ModalDialog } from "../components/ModalDialog";
 
 export default function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, theme, toggleTheme } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -113,42 +113,56 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      className="min-vh-100 d-flex align-items-center justify-content-center p-3"
-      style={{ background: "linear-gradient(125deg, #0b2231 0%, #12394d 52%, #1b283b 100%)" }}
-    >
-      <div className="row g-0 shadow-lg rounded-4 overflow-hidden bg-body" style={{ maxWidth: 940, width: "100%" }}>
+    <div className="min-vh-100 d-flex flex-column justify-content-center p-3 p-md-4 hrms-landing-hero" style={{ backgroundColor: "var(--bg-app)" }}>
+      <div className="mx-auto mb-3 d-flex align-items-center justify-content-between" style={{ maxWidth: 960, width: "100%" }}>
+        <Link to="/" className="btn btn-outline-secondary btn-sm px-3 d-inline-flex align-items-center gap-1">
+          <ArrowLeft size={14} /> Back to QoroLabs Home
+        </Link>
+        <button
+          type="button"
+          className="btn btn-outline-secondary btn-sm rounded-circle p-2 d-flex align-items-center justify-content-center"
+          onClick={toggleTheme}
+          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+        >
+          {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
+        </button>
+      </div>
+
+      <div className="row g-0 shadow-lg rounded-4 overflow-hidden mx-auto border" style={{ maxWidth: 960, width: "100%", backgroundColor: "var(--bg-surface)", borderColor: "var(--border-color)" }}>
         <div
           className="col-lg-5 text-white p-4 p-md-5 d-flex flex-column justify-content-between"
-          style={{ background: "linear-gradient(155deg, #0f2c3f 0%, #163b4d 65%, #ff4757 175%)" }}
+          style={{ background: "var(--hero-gradient)" }}
         >
           <div>
             <div className="d-flex align-items-center gap-2 mb-4">
-              <div className="rounded-2 bg-brand p-2 d-inline-flex">
+              <div className="rounded-3 p-2 d-inline-flex" style={{ backgroundColor: "#A30AD6" }}>
                 <ShieldCheck size={22} />
               </div>
-              <span className="fs-5 fw-bold">QoroLabs HRMS</span>
+              <span className="fs-5 fw-bold hrms-heading">QoroLabs HRMS</span>
             </div>
-            <h2 className="fw-bold mb-3">Empowering People. Elevating Workplaces.</h2>
-            <p className="opacity-75 small lh-base">
+            <div className="mb-3">
+              <span className="hrms-pill-amber">HIRE-TO-RETIRE WORKSPACE</span>
+            </div>
+            <h2 className="fw-bold mb-3 text-white">Empowering People. Elevating Workplaces.</h2>
+            <p className="small lh-base" style={{ color: "rgba(255, 255, 255, 0.85)" }}>
               At QoroLabs Technologies, we build people-first enterprise software that brings clarity to attendance, leave, payroll, and talent growth—so teams can focus on meaningful work.
             </p>
           </div>
           <div
-            className="mt-4 p-3 rounded-3 border border-white border-opacity-25"
-            style={{ backgroundColor: "rgba(255, 255, 255, 0.08)" }}
+            className="mt-4 p-3 rounded-4 border border-white border-opacity-25"
+            style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
           >
-            <Quote size={18} className="mb-2" style={{ color: "#ff8590" }} />
-            <p className="small fst-italic mb-2 lh-base" style={{ color: "rgba(255, 255, 255, 0.92)" }}>
+            <Quote size={18} className="mb-2" style={{ color: "#fde68a" }} />
+            <p className="small fst-italic mb-2 lh-base" style={{ color: "rgba(255, 255, 255, 0.94)" }}>
               "Great organizations aren't built by processes alone — they thrive when every person feels valued, trusted, and empowered to do their best work."
             </p>
-            <div className="fw-semibold" style={{ fontSize: "0.78rem", color: "#ff8590" }}>
+            <div className="fw-semibold" style={{ fontSize: "0.78rem", color: "#fde68a" }}>
               — QoroLabs Technologies • People &amp; Culture
             </div>
           </div>
         </div>
 
-        <div className="col-lg-7 p-4 p-md-5 d-flex flex-column justify-content-between">
+        <div className="col-lg-7 p-4 p-md-5 d-flex flex-column justify-content-between" style={{ backgroundColor: "var(--bg-surface)" }}>
           <div>
             <div className="mb-2">
               <span className="text-uppercase fw-bold small text-brand">Enterprise Portal</span>
