@@ -17,6 +17,7 @@ export default function OrganizationPage() {
   const [allDepartments, setAllDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [summaryCounts, setSummaryCounts] = useState({ departments: 0, designations: 0, branches: 0 });
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -31,9 +32,27 @@ export default function OrganizationPage() {
   const canManageHR = hasRole("company_admin", "hr_manager");
   const isAdmin = hasRole("company_admin");
 
-  useEffect(() => {
-    api.get("/departments?per_page=100").then((r) => setAllDepartments(r.data.items || [])).catch(() => {});
+  const loadCounts = useCallback(async () => {
+    try {
+      const [dRes, gRes, bRes] = await Promise.all([
+        api.get("/departments?per_page=100"),
+        api.get("/designations?per_page=1"),
+        api.get("/branches?per_page=1"),
+      ]);
+      setAllDepartments(dRes.data.items || []);
+      setSummaryCounts({
+        departments: dRes.data.pagination?.total ?? (dRes.data.items || []).length,
+        designations: gRes.data.pagination?.total ?? (gRes.data.items || []).length,
+        branches: bRes.data.pagination?.total ?? (bRes.data.items || []).length,
+      });
+    } catch {
+      // keep existing counts
+    }
   }, []);
+
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts]);
 
   const loadCurrentTab = useCallback(async () => {
     setLoading(true);
@@ -121,9 +140,7 @@ export default function OrganizationPage() {
       }
       setShowModal(false);
       loadCurrentTab();
-      if (tab === "departments") {
-        api.get("/departments?per_page=100").then((r) => setAllDepartments(r.data.items || [])).catch(() => {});
-      }
+      loadCounts();
     } catch (err) {
       showToast(getErrorMessage(err), "error");
     } finally {
@@ -144,6 +161,7 @@ export default function OrganizationPage() {
       }
       setToggleTarget(null);
       loadCurrentTab();
+      loadCounts();
     } catch (err) {
       showToast(getErrorMessage(err), "error");
     } finally {
@@ -219,40 +237,65 @@ export default function OrganizationPage() {
         }
       />
 
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <ul className="nav nav-pills gap-2">
-          {["departments", "designations", "branches"].map((t) => (
-            <li className="nav-item" key={t}>
-              <button
-                type="button"
-                className={`nav-link btn-sm text-capitalize ${tab === t ? "active" : ""}`}
-                onClick={() => {
-                  setTab(t);
+      <div className="row g-3">
+        {[
+          { key: "departments", label: "Departments", pastel: "hrms-pastel-lilac" },
+          { key: "designations", label: "Designations", pastel: "hrms-pastel-sky" },
+          { key: "branches", label: "Branches", pastel: "hrms-pastel-mint" },
+        ].map((card) => (
+          <div className="col-4" key={card.key}>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                setTab(card.key);
+                setSearch("");
+                setPage(1);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  setTab(card.key);
+                  setSearch("");
                   setPage(1);
-                }}
-              >
-                {t}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <input
-          type="search"
-          className="form-control form-control-sm"
-          style={{ maxWidth: 260 }}
-          placeholder={`Search ${tab}...`}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
+                }
+              }}
+              className={`hrms-kpi-card ${card.pastel}`}
+            >
+              <div className="small text-secondary fw-medium">{card.label}</div>
+              <div className="fs-4 fw-bold hrms-heading">{summaryCounts[card.key]}</div>
+            </div>
+          </div>
+        ))}
       </div>
+
+      <ul className="nav nav-pills gap-2">
+        {["departments", "designations", "branches"].map((t) => (
+          <li className="nav-item" key={t}>
+            <button
+              type="button"
+              className={`nav-link btn-sm text-capitalize ${tab === t ? "active" : ""}`}
+              onClick={() => {
+                setTab(t);
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              {t}
+            </button>
+          </li>
+        ))}
+      </ul>
 
       <DataTable
         columns={columnsMap[tab]}
         data={activeData}
         loading={loading}
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder={`Search ${tab}...`}
         pagination={pagination}
         onPageChange={setPage}
         exportFilename={`${tab}.csv`}

@@ -207,25 +207,25 @@ h1, h2, h3, h4, h5, h6, .hrms-heading {
   border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
-/* Pastel Surfaces */
+/* Pastel Surfaces (override .hrms-card default surface cleanly) */
 .hrms-pastel-mint {
-  background-color: var(--pastel-mint-bg);
-  border: 1px solid var(--pastel-mint-border);
+  background-color: var(--pastel-mint-bg) !important;
+  border: 1px solid var(--pastel-mint-border) !important;
 }
 
 .hrms-pastel-sky {
-  background-color: var(--pastel-sky-bg);
-  border: 1px solid var(--pastel-sky-border);
+  background-color: var(--pastel-sky-bg) !important;
+  border: 1px solid var(--pastel-sky-border) !important;
 }
 
 .hrms-pastel-amber {
-  background-color: var(--pastel-amber-bg);
-  border: 1px solid var(--pastel-amber-border);
+  background-color: var(--pastel-amber-bg) !important;
+  border: 1px solid var(--pastel-amber-border) !important;
 }
 
 .hrms-pastel-lilac {
-  background-color: var(--pastel-lilac-bg);
-  border: 1px solid var(--pastel-lilac-border);
+  background-color: var(--pastel-lilac-bg) !important;
+  border: 1px solid var(--pastel-lilac-border) !important;
 }
 
 /* Pill Navigation Tabs */
