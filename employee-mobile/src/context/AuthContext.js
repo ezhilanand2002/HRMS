@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import api, { deleteToken, getToken, saveToken } from "../services/api";
+import api, {
+  deleteToken,
+  getRefreshToken,
+  getToken,
+  saveTokens,
+  setSessionExpiredHandler,
+} from "../services/api";
 
 const AuthContext = createContext(null);
 
@@ -8,6 +14,13 @@ export function AuthProvider({ children }) {
   const [employee, setEmployee] = useState(null);
   const [company, setCompany] = useState(null);
   const [bootstrapping, setBootstrapping] = useState(true);
+
+  const clearLocalSession = async () => {
+    await deleteToken();
+    setUser(null);
+    setEmployee(null);
+    setCompany(null);
+  };
 
   const loadSession = async () => {
     try {
@@ -21,22 +34,31 @@ export function AuthProvider({ children }) {
       setEmployee(data.employee);
       setCompany(data.company);
     } catch {
-      await deleteToken();
-      setUser(null);
-      setEmployee(null);
-      setCompany(null);
+      await clearLocalSession();
     } finally {
       setBootstrapping(false);
     }
   };
 
   useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      setEmployee(null);
+      setCompany(null);
+    });
     loadSession();
+    return () => setSessionExpiredHandler(null);
   }, []);
 
   const login = async (email, password) => {
-    const { data } = await api.post("/auth/login", { email, password });
-    await saveToken(data.access_token);
+    const { data } = await api.post("/auth/login", { email: email.trim(), password });
+    await saveTokens(data.access_token, data.refresh_token);
+    if (data.user) {
+      setUser(data.user);
+      setEmployee(data.employee || null);
+      setCompany(data.company || null);
+      return data;
+    }
     const me = await api.get("/auth/me");
     setUser(me.data.user);
     setEmployee(me.data.employee);
@@ -46,19 +68,28 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      await api.post("/auth/logout");
+      const refreshToken = await getRefreshToken();
+      await api.post("/auth/logout", { refresh_token: refreshToken });
     } catch {
-      // ignore
+      // ignore network failure on logout
     } finally {
-      await deleteToken();
-      setUser(null);
-      setEmployee(null);
-      setCompany(null);
+      await clearLocalSession();
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, employee, company, bootstrapping, login, logout, refreshSession: loadSession }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        employee,
+        company,
+        setEmployee,
+        bootstrapping,
+        login,
+        logout,
+        refreshSession: loadSession,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -20,21 +20,22 @@ export function SplashScreen() {
 
 export function LoginScreen() {
   const { login } = useAuth();
-  const [email, setEmail] = useState("employee@qorolabs.com");
-  const [password, setPassword] = useState("Employee@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      setError("Please enter both email and password.");
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password || !password.trim()) {
+      setError("Please enter a valid work email and password.");
       return;
     }
     setSubmitting(true);
     setError("");
     try {
-      await login(email.trim(), password);
+      await login(cleanEmail, password);
     } catch (err) {
       const msg = extractError(err, "Invalid credentials.");
       setError(msg);
@@ -48,7 +49,7 @@ export function LoginScreen() {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.container}>
       <View style={styles.loginBox}>
         <Text style={styles.heading}>QoroLabs HRMS</Text>
-        <Text style={styles.subHeading}>Sign in to your employee portal</Text>
+        <Text style={styles.subHeading}>Sign in with your work email and password</Text>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -59,7 +60,7 @@ export function LoginScreen() {
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
-          placeholder="employee@qorolabs.com"
+          placeholder="name@qorolabs.com"
         />
 
         <Text style={styles.label}>Password</Text>

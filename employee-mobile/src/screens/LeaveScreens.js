@@ -3,6 +3,8 @@ import { Alert, FlatList, ScrollView, StyleSheet, Switch, Text, TextInput, Touch
 import api, { extractError } from "../services/api";
 import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function ApplyLeaveScreen({ navigation }) {
   const [types, setTypes] = useState([]);
   const [leaveTypeId, setLeaveTypeId] = useState(null);
@@ -21,16 +23,23 @@ export function ApplyLeaveScreen({ navigation }) {
   }, []);
 
   const submitLeave = async () => {
-    if (!leaveTypeId || !reason.trim()) {
-      Alert.alert("Validation", "Please select a leave type and enter a reason.");
+    if (submitting) return;
+    const sDate = startDate.trim();
+    const eDate = endDate.trim();
+    if (!leaveTypeId || !ISO_DATE_RE.test(sDate) || !ISO_DATE_RE.test(eDate)) {
+      Alert.alert("Validation", "Select a leave type and enter valid dates (YYYY-MM-DD).");
+      return;
+    }
+    if (eDate < sDate) {
+      Alert.alert("Validation", "End date cannot be earlier than start date.");
       return;
     }
     setSubmitting(true);
     try {
       await api.post("/leave/requests", {
         leave_type_id: leaveTypeId,
-        start_date: startDate,
-        end_date: endDate,
+        start_date: sDate,
+        end_date: eDate,
         is_half_day: isHalfDay,
         reason: reason.trim(),
       });
@@ -59,19 +68,19 @@ export function ApplyLeaveScreen({ navigation }) {
           ))}
         </View>
 
-        <Text style={styles.label}>Start Date (YYYY-MM-DD)</Text>
+        <Text style={styles.label}>Start Date (YYYY-MM-DD) *</Text>
         <TextInput style={styles.input} value={startDate} onChangeText={setStartDate} />
 
-        <Text style={styles.label}>End Date (YYYY-MM-DD)</Text>
+        <Text style={styles.label}>End Date (YYYY-MM-DD) *</Text>
         <TextInput style={styles.input} value={endDate} onChangeText={setEndDate} />
 
         <View style={styles.rowBetween}>
-          <Text style={styles.label}>Half-Day Leave</Text>
+          <Text style={styles.label}>Half-Day Leave (Optional)</Text>
           <Switch value={isHalfDay} onValueChange={setIsHalfDay} />
         </View>
 
-        <Text style={styles.label}>Reason</Text>
-        <TextInput style={[styles.input, { height: 80 }]} multiline value={reason} onChangeText={setReason} placeholder="Enter reason for leave..." />
+        <Text style={styles.label}>Reason (Optional)</Text>
+        <TextInput style={[styles.input, { height: 80 }]} multiline value={reason} onChangeText={setReason} placeholder="Optional note for your manager..." />
 
         <PrimaryButton title={submitting ? "Submitting..." : "Submit Leave Request"} onPress={submitLeave} disabled={submitting} />
       </Card>
@@ -94,6 +103,7 @@ export function LeaveBalanceScreen() {
       contentContainerStyle={{ padding: 16 }}
       data={balances}
       keyExtractor={(b) => String(b.id)}
+      ListEmptyComponent={<Text style={styles.sub}>No leave balances allocated yet.</Text>}
       renderItem={({ item }) => (
         <Card>
           <View style={styles.rowBetween}>
@@ -111,12 +121,22 @@ export function LeaveBalanceScreen() {
 
 export function LeaveHistoryScreen() {
   const [requests, setRequests] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
+
+  const loadPage = async (p = 1) => {
+    try {
+      const res = await api.get(`/leave/requests?page=${p}&per_page=20`);
+      setRequests(res.data.items || []);
+      setPagination(res.data.pagination || null);
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    }
+  };
 
   useEffect(() => {
-    api.get("/leave/requests?per_page=50")
-      .then((res) => setRequests(res.data.items || []))
-      .catch((err) => Alert.alert("Error", extractError(err)));
-  }, []);
+    loadPage(page);
+  }, [page]);
 
   return (
     <FlatList
@@ -132,10 +152,62 @@ export function LeaveHistoryScreen() {
             <StatusPill status={item.status} />
           </View>
           <Text style={styles.sub}>{item.start_date} to {item.end_date}</Text>
-          <Text style={{ color: COLORS.text, fontSize: 13, marginTop: 4 }}>{item.reason}</Text>
+          {item.reason ? <Text style={{ color: COLORS.text, fontSize: 13, marginTop: 4 }}>{item.reason}</Text> : null}
         </Card>
       )}
+      ListFooterComponent={
+        pagination && pagination.pages > 1 ? (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+            <PrimaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} color="#475569" />
+            <Text style={{ fontSize: 12, color: COLORS.muted }}>Page {pagination.page} / {pagination.pages}</Text>
+            <PrimaryButton title="Next" disabled={!pagination.has_next} onPress={() => setPage((p) => p + 1)} />
+          </View>
+        ) : null
+      }
     />
+  );
+}
+
+export function CompanyHolidaysScreen() {
+  const nowYear = new Date().getFullYear();
+  const [year, setYear] = useState(nowYear);
+  const [holidays, setHolidays] = useState([]);
+
+  useEffect(() => {
+    api.get(`/settings/holidays?year=${year}`)
+      .then((res) => setHolidays(res.data.items || []))
+      .catch((err) => Alert.alert("Error", extractError(err)));
+  }, [year]);
+
+  return (
+    <View style={styles.container}>
+      <View style={{ flexDirection: "row", gap: 8, padding: 16, paddingBottom: 0 }}>
+        {[nowYear - 1, nowYear, nowYear + 1].map((y) => (
+          <TouchableOpacity
+            key={y}
+            onPress={() => setYear(y)}
+            style={[styles.chip, year === y && { backgroundColor: COLORS.primary, borderColor: COLORS.primary }]}
+          >
+            <Text style={{ color: year === y ? "#fff" : COLORS.text, fontWeight: "700", fontSize: 12 }}>{y}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <FlatList
+        contentContainerStyle={{ padding: 16 }}
+        data={holidays}
+        keyExtractor={(h) => String(h.id)}
+        ListEmptyComponent={<Text style={styles.sub}>No holidays scheduled for {year}.</Text>}
+        renderItem={({ item }) => (
+          <Card>
+            <View style={styles.rowBetween}>
+              <Text style={styles.title}>{item.name}</Text>
+              <StatusPill status={item.holiday_type || "public"} />
+            </View>
+            <Text style={styles.sub}>{item.holiday_date}</Text>
+          </Card>
+        )}
+      />
+    </View>
   );
 }
 

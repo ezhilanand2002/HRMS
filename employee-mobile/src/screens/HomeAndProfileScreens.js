@@ -1,9 +1,25 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import api, { extractError } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+
+const PHONE_RE = /^\d{10}$/;
+
+function formatISTTime(iso) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  } catch {
+    return iso.slice(11, 16);
+  }
+}
 
 export function HomeDashboardScreen({ navigation }) {
   const { employee, company } = useAuth();
@@ -11,6 +27,7 @@ export function HomeDashboardScreen({ navigation }) {
   const [balances, setBalances] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const loadHome = useCallback(async () => {
     setRefreshing(true);
@@ -35,22 +52,30 @@ export function HomeDashboardScreen({ navigation }) {
   }, [loadHome]);
 
   const handleCheckIn = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       await api.post("/attendance/check-in", { location: "Mobile App" });
       Alert.alert("Checked In", "Your attendance check-in has been recorded.");
       loadHome();
     } catch (err) {
       Alert.alert("Error", extractError(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleCheckOut = async () => {
+    if (busy) return;
+    setBusy(true);
     try {
       await api.post("/attendance/check-out", {});
       Alert.alert("Checked Out", "Your check-out time has been recorded.");
       loadHome();
     } catch (err) {
       Alert.alert("Error", extractError(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -61,6 +86,7 @@ export function HomeDashboardScreen({ navigation }) {
     { label: "Apply Leave", icon: "airplane-outline", route: "ApplyLeave" },
     { label: "Leave Balance", icon: "pie-chart-outline", route: "LeaveBalance" },
     { label: "Leave History", icon: "list-outline", route: "LeaveHistory" },
+    { label: "Company Holidays", icon: "sunny-outline", route: "CompanyHolidays" },
     { label: "My Payslips", icon: "document-text-outline", route: "MyPayslips" },
     { label: "Performance", icon: "trophy-outline", route: "PerformanceFeedback" },
     { label: "HR Requests", icon: "help-buoy-outline", route: "HRRequests" },
@@ -91,14 +117,14 @@ export function HomeDashboardScreen({ navigation }) {
         </View>
         <Text style={styles.mutedText}>
           {todayAtt?.check_in_time
-            ? `In: ${todayAtt.check_in_time.slice(11, 16)} ${todayAtt.check_out_time ? `• Out: ${todayAtt.check_out_time.slice(11, 16)} (${todayAtt.work_hours}h)` : "• Active shift"}`
+            ? `In: ${formatISTTime(todayAtt.check_in_time)} IST ${todayAtt.check_out_time ? `• Out: ${formatISTTime(todayAtt.check_out_time)} IST (${todayAtt.work_hours}h)` : "• Active shift"}`
             : "Tap below to record today's check-in."}
         </Text>
         <View style={{ marginTop: 12 }}>
           {!todayAtt?.check_in_time ? (
-            <PrimaryButton title="Check In Now" color={COLORS.success} onPress={handleCheckIn} />
+            <PrimaryButton title={busy ? "Recording..." : "Check In Now"} color={COLORS.success} onPress={handleCheckIn} disabled={busy} />
           ) : !todayAtt?.check_out_time ? (
-            <PrimaryButton title="Check Out Now" color={COLORS.warning} onPress={handleCheckOut} />
+            <PrimaryButton title={busy ? "Recording..." : "Check Out Now"} color={COLORS.warning} onPress={handleCheckOut} disabled={busy} />
           ) : (
             <Text style={{ color: COLORS.success, fontWeight: "700", fontSize: 13 }}>Shift completed for today.</Text>
           )}
@@ -136,22 +162,181 @@ export function HomeDashboardScreen({ navigation }) {
 }
 
 export function MyProfileScreen() {
-  const { employee, user } = useAuth();
+  const { employee, user, setEmployee, refreshSession } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [avatarUri, setAvatarUri] = useState(null);
+  const [form, setForm] = useState({
+    phone: employee?.phone || "",
+    address: employee?.address || "",
+    city: employee?.city || "",
+    emergency_contact_name: employee?.emergency_contact_name || "",
+    emergency_contact_phone: employee?.emergency_contact_phone || "",
+  });
+
+  useEffect(() => {
+    setForm({
+      phone: employee?.phone || "",
+      address: employee?.address || "",
+      city: employee?.city || "",
+      emergency_contact_name: employee?.emergency_contact_name || "",
+      emergency_contact_phone: employee?.emergency_contact_phone || "",
+    });
+  }, [employee]);
+
+  useEffect(() => {
+    if (!employee?.id || !employee?.has_avatar) {
+      setAvatarUri(null);
+      return;
+    }
+    let active = true;
+    api
+      .get(`/employees/${employee.id}/avatar`, { responseType: "blob" })
+      .then((res) => {
+        if (!active || Platform.OS !== "web") return;
+        const url = URL.createObjectURL(res.data);
+        setAvatarUri(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [employee?.id, employee?.has_avatar]);
+
+  const handleSave = async () => {
+    if (!employee?.id || saving) return;
+    const phone = (form.phone || "").trim();
+    const emPhone = (form.emergency_contact_phone || "").trim();
+    if (!PHONE_RE.test(phone)) {
+      Alert.alert("Validation", "Phone number must be exactly 10 digits.");
+      return;
+    }
+    if (emPhone && !PHONE_RE.test(emPhone)) {
+      Alert.alert("Validation", "Emergency phone must be exactly 10 digits.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data } = await api.put(`/employees/${employee.id}`, {
+        phone,
+        address: (form.address || "").trim(),
+        city: (form.city || "").trim(),
+        emergency_contact_name: (form.emergency_contact_name || "").trim(),
+        emergency_contact_phone: emPhone || null,
+      });
+      setEmployee(data.employee);
+      setEditing(false);
+      await refreshSession();
+      Alert.alert("Updated", "Your profile details have been updated.");
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!employee?.id || saving) return;
+    setSaving(true);
+    try {
+      const { data } = await api.delete(`/employees/${employee.id}/avatar`);
+      setEmployee(data.employee);
+      setAvatarUri(null);
+      Alert.alert("Removed", "Profile photo removed.");
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleWebAvatarPick = async (event) => {
+    const file = event.target?.files?.[0];
+    if (!file || !employee?.id) return;
+    setSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append("avatar", file);
+      const { data } = await api.post(`/employees/${employee.id}/avatar`, fd);
+      setEmployee(data.employee);
+      await refreshSession();
+      Alert.alert("Updated", "Profile photo uploaded.");
+    } catch (err) {
+      Alert.alert("Upload Error", extractError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const initials = `${employee?.first_name?.[0] || "E"}${employee?.last_name?.[0] || ""}`.toUpperCase();
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
       <Card>
-        <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.text }}>{employee?.full_name || user?.full_name}</Text>
-        <Text style={styles.mutedText}>{employee?.employee_code} • {employee?.designation_title || "Staff"}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {avatarUri ? (
+            <Image source={{ uri: avatarUri }} style={{ width: 58, height: 58, borderRadius: 29 }} />
+          ) : (
+            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: COLORS.primary, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>{initials}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 19, fontWeight: "800", color: COLORS.text }}>{employee?.full_name || user?.full_name}</Text>
+            <Text style={styles.mutedText}>{employee?.employee_code} • {employee?.designation_title || "Staff"}</Text>
+          </View>
+        </View>
+
+        {Platform.OS === "web" && employee?.id && (
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 12, alignItems: "center" }}>
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleWebAvatarPick} disabled={saving} />
+            {employee?.has_avatar && (
+              <PrimaryButton title="Remove Photo" color={COLORS.danger} onPress={handleRemoveAvatar} disabled={saving} />
+            )}
+          </View>
+        )}
       </Card>
+
       <Card>
-        <Text style={styles.sectionTitle}>Employment Details</Text>
-        <InfoRow label="Email" value={employee?.email || user?.email} />
-        <InfoRow label="Phone" value={employee?.phone || "—"} />
-        <InfoRow label="Department" value={employee?.department_name || "—"} />
-        <InfoRow label="Branch" value={employee?.branch_name || "—"} />
-        <InfoRow label="Manager" value={employee?.reporting_manager_name || "—"} />
-        <InfoRow label="Joining Date" value={employee?.joining_date || "—"} />
-        <InfoRow label="Status" value={employee?.employment_status || "active"} />
+        <View style={styles.rowBetween}>
+          <Text style={styles.sectionTitle}>Personal & Contact Details</Text>
+          <TouchableOpacity onPress={() => setEditing((v) => !v)}>
+            <Text style={{ color: COLORS.primary, fontWeight: "700", fontSize: 13 }}>{editing ? "Cancel" : "Edit"}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {editing ? (
+          <View style={{ marginTop: 8 }}>
+            <Text style={styles.label}>Phone (10 digits) *</Text>
+            <TextInput style={styles.input} keyboardType="number-pad" maxLength={10} value={form.phone} onChangeText={(v) => setForm({ ...form, phone: v })} />
+
+            <Text style={styles.label}>Address</Text>
+            <TextInput style={styles.input} value={form.address} onChangeText={(v) => setForm({ ...form, address: v })} />
+
+            <Text style={styles.label}>City</Text>
+            <TextInput style={styles.input} value={form.city} onChangeText={(v) => setForm({ ...form, city: v })} />
+
+            <Text style={styles.label}>Emergency Contact Name</Text>
+            <TextInput style={styles.input} value={form.emergency_contact_name} onChangeText={(v) => setForm({ ...form, emergency_contact_name: v })} />
+
+            <Text style={styles.label}>Emergency Phone (10 digits)</Text>
+            <TextInput style={styles.input} keyboardType="number-pad" maxLength={10} value={form.emergency_contact_phone} onChangeText={(v) => setForm({ ...form, emergency_contact_phone: v })} />
+
+            <PrimaryButton title={saving ? "Saving..." : "Save Profile"} onPress={handleSave} disabled={saving} />
+          </View>
+        ) : (
+          <>
+            <InfoRow label="Email" value={employee?.email || user?.email} />
+            <InfoRow label="Phone" value={employee?.phone || "—"} />
+            <InfoRow label="City / Address" value={[employee?.city, employee?.address].filter(Boolean).join(", ") || "—"} />
+            <InfoRow label="Emergency Contact" value={employee?.emergency_contact_name ? `${employee.emergency_contact_name} (${employee.emergency_contact_phone || ""})` : "—"} />
+            <InfoRow label="Department" value={employee?.department_name || "—"} />
+            <InfoRow label="Branch" value={employee?.branch_name || "—"} />
+            <InfoRow label="Manager" value={employee?.reporting_manager_name || "—"} />
+            <InfoRow label="Joining Date" value={employee?.joining_date || "—"} />
+            <InfoRow label="Status" value={employee?.employment_status || "active"} />
+          </>
+        )}
       </Card>
     </ScrollView>
   );
@@ -161,7 +346,7 @@ function InfoRow({ label, value }) {
   return (
     <View style={styles.infoRow}>
       <Text style={{ color: COLORS.muted, fontSize: 13 }}>{label}</Text>
-      <Text style={{ color: COLORS.text, fontSize: 13, fontWeight: "600" }}>{value}</Text>
+      <Text style={{ color: COLORS.text, fontSize: 13, fontWeight: "600", maxWidth: "60%", textAlign: "right" }}>{value}</Text>
     </View>
   );
 }
@@ -177,4 +362,6 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginTop: 8 },
   badge: { position: "absolute", top: 10, right: 10, backgroundColor: COLORS.danger, borderRadius: 99, paddingHorizontal: 6, paddingVertical: 2 },
   infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
+  label: { fontSize: 12, fontWeight: "600", color: COLORS.text, marginBottom: 4, marginTop: 6 },
+  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 10, backgroundColor: "#f8fafc", marginBottom: 10 },
 });

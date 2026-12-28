@@ -3,6 +3,20 @@ import { Alert, FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "
 import api, { extractError } from "../services/api";
 import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
 
+function formatISTTime(iso) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  } catch {
+    return iso.slice(11, 16);
+  }
+}
+
 export function MyAttendanceScreen({ navigation }) {
   const [today, setToday] = useState(null);
   const [recent, setRecent] = useState([]);
@@ -30,7 +44,7 @@ export function MyAttendanceScreen({ navigation }) {
         </View>
         <Text style={styles.sub}>
           {today?.check_in_time
-            ? `Check-In: ${today.check_in_time.slice(11, 16)} • Check-Out: ${today.check_out_time ? today.check_out_time.slice(11, 16) : "Active"}`
+            ? `Check-In: ${formatISTTime(today.check_in_time)} IST • Check-Out: ${today.check_out_time ? `${formatISTTime(today.check_out_time)} IST` : "Active"}`
             : "No attendance recorded today."}
         </Text>
         <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
@@ -47,7 +61,7 @@ export function MyAttendanceScreen({ navigation }) {
             <StatusPill status={item.status} />
           </View>
           <Text style={styles.sub}>
-            In: {item.check_in_time?.slice(11, 16) || "—"} • Out: {item.check_out_time?.slice(11, 16) || "—"} • {item.work_hours}h
+            In: {formatISTTime(item.check_in_time)} • Out: {formatISTTime(item.check_out_time)} • {item.work_hours}h
           </Text>
         </Card>
       ))}
@@ -59,6 +73,7 @@ export function CheckInOutScreen() {
   const [today, setToday] = useState(null);
   const [note, setNote] = useState("");
   const [location, setLocation] = useState("Mobile App");
+  const [submitting, setSubmitting] = useState(false);
 
   const loadToday = async () => {
     try {
@@ -74,24 +89,32 @@ export function CheckInOutScreen() {
   }, []);
 
   const checkIn = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await api.post("/attendance/check-in", { note, location });
+      await api.post("/attendance/check-in", { note: note.trim(), location: location.trim() || "Mobile App" });
       Alert.alert("Success", "Checked in successfully.");
       setNote("");
       loadToday();
     } catch (err) {
       Alert.alert("Check-In Failed", extractError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const checkOut = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await api.post("/attendance/check-out", { note });
+      await api.post("/attendance/check-out", { note: note.trim() });
       Alert.alert("Success", "Checked out successfully.");
       setNote("");
       loadToday();
     } catch (err) {
       Alert.alert("Check-Out Failed", extractError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -101,7 +124,7 @@ export function CheckInOutScreen() {
         <Text style={styles.title}>Shift Punch</Text>
         <Text style={styles.sub}>
           {today?.check_in_time
-            ? `Checked in at ${today.check_in_time.slice(11, 16)}`
+            ? `Checked in at ${formatISTTime(today.check_in_time)} IST`
             : "Ready to start your shift."}
         </Text>
         <Text style={styles.label}>Work Location</Text>
@@ -110,9 +133,9 @@ export function CheckInOutScreen() {
         <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="e.g., Working from HQ" />
 
         {!today?.check_in_time ? (
-          <PrimaryButton title="Confirm Check In" color={COLORS.success} onPress={checkIn} />
+          <PrimaryButton title={submitting ? "Checking In..." : "Confirm Check In"} color={COLORS.success} onPress={checkIn} disabled={submitting} />
         ) : !today?.check_out_time ? (
-          <PrimaryButton title="Confirm Check Out" color={COLORS.warning} onPress={checkOut} />
+          <PrimaryButton title={submitting ? "Checking Out..." : "Confirm Check Out"} color={COLORS.warning} onPress={checkOut} disabled={submitting} />
         ) : (
           <Text style={{ color: COLORS.success, fontWeight: "700" }}>
             Completed today's shift ({today.work_hours} hours).
@@ -125,12 +148,22 @@ export function CheckInOutScreen() {
 
 export function AttendanceHistoryScreen() {
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
+
+  const loadPage = async (p = 1) => {
+    try {
+      const res = await api.get(`/attendance?page=${p}&per_page=20`);
+      setItems(res.data.items || []);
+      setPagination(res.data.pagination || null);
+    } catch (err) {
+      Alert.alert("Error", extractError(err));
+    }
+  };
 
   useEffect(() => {
-    api.get("/attendance?per_page=50")
-      .then((res) => setItems(res.data.items || []))
-      .catch((err) => Alert.alert("Error", extractError(err)));
-  }, []);
+    loadPage(page);
+  }, [page]);
 
   return (
     <FlatList
@@ -146,13 +179,22 @@ export function AttendanceHistoryScreen() {
             <StatusPill status={item.status} />
           </View>
           <Text style={styles.sub}>
-            In: {item.check_in_time?.slice(11, 16) || "—"} • Out: {item.check_out_time?.slice(11, 16) || "—"} • Worked: {item.work_hours}h
+            In: {formatISTTime(item.check_in_time)} • Out: {formatISTTime(item.check_out_time)} • Worked: {item.work_hours}h
           </Text>
           {item.late_minutes > 0 && (
             <Text style={{ color: COLORS.warning, fontSize: 12, marginTop: 4 }}>Late by {item.late_minutes} min</Text>
           )}
         </Card>
       )}
+      ListFooterComponent={
+        pagination && pagination.pages > 1 ? (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+            <PrimaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} color="#475569" />
+            <Text style={{ fontSize: 12, color: COLORS.muted }}>Page {pagination.page} / {pagination.pages}</Text>
+            <PrimaryButton title="Next" disabled={!pagination.has_next} onPress={() => setPage((p) => p + 1)} />
+          </View>
+        ) : null
+      }
     />
   );
 }

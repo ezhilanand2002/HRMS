@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { LoginScreen, SplashScreen } from "../screens/AuthScreens";
 import { HomeDashboardScreen, MyProfileScreen } from "../screens/HomeAndProfileScreens";
 import { AttendanceHistoryScreen, CheckInOutScreen, MyAttendanceScreen } from "../screens/AttendanceScreens";
-import { ApplyLeaveScreen, LeaveBalanceScreen, LeaveHistoryScreen } from "../screens/LeaveScreens";
+import { ApplyLeaveScreen, CompanyHolidaysScreen, LeaveBalanceScreen, LeaveHistoryScreen } from "../screens/LeaveScreens";
 import {
   HRRequestsScreen,
   MyPayslipsScreen,
@@ -67,6 +67,7 @@ export default function AppNavigator() {
           <Stack.Screen name="AttendanceHistory" component={AttendanceHistoryScreen} options={{ title: "Attendance History" }} />
           <Stack.Screen name="ApplyLeave" component={ApplyLeaveScreen} options={{ title: "Apply for Leave" }} />
           <Stack.Screen name="LeaveHistory" component={LeaveHistoryScreen} options={{ title: "Leave History" }} />
+          <Stack.Screen name="CompanyHolidays" component={CompanyHolidaysScreen} options={{ title: "Company Holidays" }} />
           <Stack.Screen name="PerformanceFeedback" component={PerformanceFeedbackScreen} options={{ title: "Performance Feedback" }} />
           <Stack.Screen name="HRRequests" component={HRRequestsScreen} options={{ title: "HR Requests" }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Settings & Logout" }} />
