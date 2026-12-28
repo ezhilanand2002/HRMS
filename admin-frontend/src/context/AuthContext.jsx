@@ -1,7 +1,19 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import api from "../services/api";
+import api, { clearAuthStorage } from "../services/api";
 
 const AuthContext = createContext(null);
+
+export function getLandingRouteForUser(user) {
+  if (!user) return "/login";
+  const roles = user.roles || [];
+  if (roles.includes("company_admin") || roles.includes("hr_manager") || roles.includes("manager")) {
+    return "/dashboard";
+  }
+  if (roles.includes("payroll_finance")) {
+    return "/payroll";
+  }
+  return "/dashboard";
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -25,8 +37,19 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-bs-theme", theme);
     localStorage.setItem("hrms_theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      clearAuthStorage();
+      setUser(null);
+      setCompany(null);
+    };
+    window.addEventListener("hrms:session-expired", onExpired);
+    return () => window.removeEventListener("hrms:session-expired", onExpired);
+  }, []);
 
   const toggleTheme = () => setTheme((prev) => (prev === "light" ? "dark" : "light"));
 
@@ -43,9 +66,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem("hrms_user", JSON.stringify(data.user));
       localStorage.setItem("hrms_company", JSON.stringify(data.company));
     } catch {
-      localStorage.removeItem("hrms_access_token");
-      localStorage.removeItem("hrms_user");
-      localStorage.removeItem("hrms_company");
+      clearAuthStorage();
       setUser(null);
       setCompany(null);
     } finally {
@@ -58,8 +79,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async (email, password) => {
-    const { data } = await api.post("/auth/login", { email, password });
+    const { data } = await api.post("/auth/login", { email: String(email || "").trim(), password });
     localStorage.setItem("hrms_access_token", data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem("hrms_refresh_token", data.refresh_token);
+    }
     localStorage.setItem("hrms_user", JSON.stringify(data.user));
     localStorage.setItem("hrms_company", JSON.stringify(data.company));
     setUser(data.user);
@@ -68,14 +92,13 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    const refreshToken = localStorage.getItem("hrms_refresh_token");
     try {
-      await api.post("/auth/logout");
+      await api.post("/auth/logout", { refresh_token: refreshToken });
     } catch {
       // ignore network error on logout
     } finally {
-      localStorage.removeItem("hrms_access_token");
-      localStorage.removeItem("hrms_user");
-      localStorage.removeItem("hrms_company");
+      clearAuthStorage();
       setUser(null);
       setCompany(null);
     }
@@ -93,12 +116,12 @@ export function AuthProvider({ children }) {
         company,
         setCompany,
         loading,
-        login,
-        logout,
-        hasRole,
-        refreshProfile,
         theme,
         toggleTheme,
+        login,
+        logout,
+        refreshProfile,
+        hasRole,
       }}
     >
       {children}

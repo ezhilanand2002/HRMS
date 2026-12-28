@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Area,
@@ -7,7 +7,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
   Line,
   LineChart,
   Pie,
@@ -16,6 +15,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  Legend,
 } from "recharts";
 import {
   Award,
@@ -32,11 +32,17 @@ import {
 import api, { getErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import PageHeader from "../components/PageHeader";
+import DataTable, { StatusBadge } from "../components/DataTable";
+import { ModalDialog } from "../components/ModalDialog";
 
-const CHART_COLORS = ["#ff4757", "#0f2c3f", "#10b981", "#f59e0b", "#6366f1", "#0ea5e9"];
+const CHART_COLORS = ["#ff4757", "#0ea5e9", "#10b981", "#f59e0b", "#6366f1", "#ec4899", "#14b8a6", "#f97316"];
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 export default function DashboardPage() {
-  const { hasRole } = useAuth();
+  const { hasRole, theme } = useAuth();
   const navigate = useNavigate();
   const now = new Date();
   const [filters, setFilters] = useState({
@@ -48,20 +54,31 @@ export default function DashboardPage() {
   });
   const [departments, setDepartments] = useState([]);
   const [data, setData] = useState(null);
-  const [teamPreview, setTeamPreview] = useState([]);
   const [jobsPreview, setJobsPreview] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Absent Today Drilldown Modal (#18)
+  const [showAbsentModal, setShowAbsentModal] = useState(false);
+  const [absentRows, setAbsentRows] = useState([]);
+  const [absentSearch, setAbsentSearch] = useState("");
+  const [absentPage, setAbsentPage] = useState(1);
+  const [absentPagination, setAbsentPagination] = useState({ page: 1, per_page: 10, total: 0, pages: 1, has_next: false, has_prev: false });
+  const [absentLoading, setAbsentLoading] = useState(false);
+
+  const isDark = theme === "dark";
+  const gridStroke = isDark ? "#334155" : "#e4e7ec";
+  const axisTickColor = isDark ? "#cbd5e1" : "#475467";
+  const primarySeriesStroke = isDark ? "#38bdf8" : "#0f2c3f";
+
   useEffect(() => {
-    api.get("/departments").then((res) => setDepartments(res.data.items || [])).catch(() => {});
-    api.get("/employees?per_page=3").then((res) => setTeamPreview(res.data.items || [])).catch(() => {});
+    api.get("/departments?per_page=100").then((res) => setDepartments(res.data.items || [])).catch(() => {});
     if (hasRole("company_admin", "hr_manager", "manager")) {
       api.get("/recruitment/jobs?per_page=3").then((res) => setJobsPreview(res.data.items || [])).catch(() => {});
     }
-  }, []);
+  }, [hasRole]);
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -76,22 +93,62 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filters]);
 
   useEffect(() => {
     loadDashboard();
-  }, [filters]);
+  }, [loadDashboard]);
+
+  const loadAbsentToday = useCallback(async (pageNum = 1, qText = absentSearch) => {
+    setAbsentLoading(true);
+    try {
+      const params = new URLSearchParams({ page: pageNum, per_page: 10 });
+      if (filters.department_id) params.append("department_id", filters.department_id);
+      if (qText.trim()) params.append("search", qText.trim());
+      const res = await api.get(`/attendance/absent?${params.toString()}`);
+      setAbsentRows(res.data.items || []);
+      setAbsentPagination(res.data.pagination || { page: 1, per_page: 10, total: 0, pages: 1, has_next: false, has_prev: false });
+    } catch {
+      setAbsentRows([]);
+    } finally {
+      setAbsentLoading(false);
+    }
+  }, [filters.department_id, absentSearch]);
+
+  useEffect(() => {
+    if (showAbsentModal) {
+      loadAbsentToday(absentPage, absentSearch);
+    }
+  }, [showAbsentModal, absentPage, absentSearch, loadAbsentToday]);
 
   const summary = data?.summary || {};
   const charts = data?.charts || {};
+  const leaveCounts = summary.leave_counts || {};
+  const deptDist = charts.department_distribution || [];
+  const totalDeptHeadcount = deptDist.reduce((acc, d) => acc + (d.value || 0), 0);
 
   const kpiCards = [
-    { label: "Total Employees", value: summary.total_employees ?? 0, icon: Users, color: "#0f2c3f", path: "/employees" },
-    { label: "Active Employees", value: summary.active_employees ?? 0, icon: UserCheck, color: "#10b981", path: "/employees?status=active" },
-    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#0ea5e9", path: "/attendance" },
-    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#f59e0b", path: "/leave" },
-    { label: "Absent Today", value: summary.absent_today ?? 0, icon: UserMinus, color: "#ff4757", path: "/attendance" },
-    { label: "Pending Leave Approvals", value: summary.pending_leave_approvals ?? 0, icon: Clock, color: "#6366f1", path: "/leave?status=pending" },
+    { label: "Total Employees", value: summary.total_employees ?? 0, icon: Users, color: "#0ea5e9", onClick: () => navigate("/employees") },
+    { label: "Active Employees", value: summary.active_employees ?? 0, icon: UserCheck, color: "#10b981", onClick: () => navigate("/employees?status=active") },
+    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#0284c7", onClick: () => navigate("/attendance?status=present") },
+    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#f59e0b", onClick: () => navigate(`/leave?year=${filters.year}&status=approved`) },
+    {
+      label: "Absent Today",
+      value: summary.absent_today ?? 0,
+      icon: UserMinus,
+      color: "#ff4757",
+      onClick: () => {
+        setAbsentPage(1);
+        setShowAbsentModal(true);
+      },
+    },
+    {
+      label: "Pending Leave Approvals",
+      value: summary.pending_leave_approvals ?? 0,
+      icon: Clock,
+      color: "#6366f1",
+      onClick: () => navigate(`/leave?year=${filters.year}&status=pending`),
+    },
   ];
 
   if (hasRole("company_admin", "payroll_finance")) {
@@ -100,17 +157,16 @@ export default function DashboardPage() {
       value: `₹${Number(summary.monthly_payroll || 0).toLocaleString("en-IN")}`,
       icon: CreditCard,
       color: "#059669",
-      path: "/payroll",
+      onClick: () => navigate("/payroll"),
     });
   }
 
   return (
-    <div className="d-flex flex-column gap-4">
-      {/* HR Crew Signature Dark Hero Banner + Segmented White Filter Bar */}
+    <div className="d-flex flex-column gap-3">
       <PageHeader
         eyebrow="Workforce Command Center"
         title="Starting from your Dream Team"
-        subtitle="Live workforce metrics, attendance trends, leave approvals, payroll insights, and talent pipeline."
+        subtitle={`Live metrics for ${MONTH_NAMES[filters.month - 1]} ${filters.year} — attendance, leave, payroll, and talent pipeline.`}
       >
         <div className="hrms-segmented-bar">
           <div className="d-flex align-items-center px-2 flex-grow-1" style={{ minWidth: 130 }}>
@@ -128,20 +184,20 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 110 }}>
+          <div style={{ minWidth: 120 }}>
             <select
               className="form-select form-select-sm"
               value={filters.month}
               onChange={(e) => setFilters((f) => ({ ...f, month: Number(e.target.value) }))}
               aria-label="Filter by month"
             >
-              {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, idx) => (
+              {MONTH_NAMES.map((m, idx) => (
                 <option key={m} value={idx + 1}>{m}</option>
               ))}
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 90 }}>
+          <div style={{ minWidth: 85 }}>
             <select
               className="form-select form-select-sm"
               value={filters.year}
@@ -154,12 +210,12 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 130 }}>
+          <div style={{ minWidth: 125 }}>
             <select
               className="form-select form-select-sm"
               value={filters.attendance_status}
               onChange={(e) => setFilters((f) => ({ ...f, attendance_status: e.target.value }))}
-              aria-label="Filter attendance status"
+              aria-label="Attendance status filter"
             >
               <option value="">All Attendance</option>
               <option value="present">Present</option>
@@ -173,7 +229,7 @@ export default function DashboardPage() {
               className="form-select form-select-sm"
               value={filters.leave_status}
               onChange={(e) => setFilters((f) => ({ ...f, leave_status: e.target.value }))}
-              aria-label="Filter leave status"
+              aria-label="Leave status filter"
             >
               <option value="">All Leaves</option>
               <option value="approved">Approved</option>
@@ -181,119 +237,186 @@ export default function DashboardPage() {
               <option value="rejected">Rejected</option>
             </select>
           </div>
-          <button type="button" className="btn btn-primary btn-sm px-3 ms-auto" onClick={loadDashboard}>
-            Refresh
+          <button
+            type="button"
+            className="btn btn-primary btn-sm px-3 ms-auto"
+            onClick={() => setFilters({ month: now.getMonth() + 1, year: now.getFullYear(), department_id: "", attendance_status: "", leave_status: "" })}
+          >
+            Reset
           </button>
         </div>
       </PageHeader>
 
-      {error && (
-        <div className="alert alert-danger d-flex justify-content-between align-items-center py-2">
-          <span className="small">{error}</span>
-          <button type="button" className="btn btn-sm btn-outline-danger" onClick={loadDashboard}>Retry</button>
-        </div>
-      )}
+      {error && <div className="alert alert-danger py-2 small">{error}</div>}
 
-      {/* KPI Cards */}
+      {/* Summary KPI Cards */}
       <div className="row g-3">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="col-12 col-sm-6 col-xl-3">
-              <div className="hrms-kpi-card h-100 d-flex align-items-center justify-content-between" onClick={() => navigate(card.path)}>
-                <div>
-                  <div className="text-muted small fw-semibold mb-1">{card.label}</div>
-                  <div className="fs-4 fw-bold">{loading ? "..." : card.value}</div>
+            <div key={card.label} className="col-6 col-md-4 col-xl">
+              <div
+                className="hrms-kpi-card h-100"
+                onClick={card.onClick}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && card.onClick()}
+              >
+                <div className="d-flex justify-content-between align-items-start mb-2">
+                  <div className="hrms-icon-box" style={{ backgroundColor: `${card.color}18`, color: card.color }}>
+                    <Icon size={18} />
+                  </div>
                 </div>
-                <div className="hrms-icon-box" style={{ backgroundColor: `${card.color}18`, color: card.color }}>
-                  <Icon size={20} />
-                </div>
+                <div className="fs-4 fw-bold">{loading ? "..." : card.value}</div>
+                <div className="small text-muted fw-medium">{card.label}</div>
               </div>
             </div>
           );
         })}
+      </div>
 
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="hrms-kpi-card h-100" onClick={() => navigate("/employees")}>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="text-muted small fw-semibold">Upcoming Birthdays</span>
-              <Cake size={18} className="text-brand" />
+      {/* Upcoming Celebrations & Year Leave Parity Row */}
+      <div className="row g-3">
+        <div className="col-md-6 col-xl-4">
+          <div className="hrms-card p-3 h-100">
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <Cake size={17} className="text-brand" />
+              <span className="fw-semibold small">Upcoming Birthdays (30 days)</span>
             </div>
             {(summary.upcoming_birthdays || []).length === 0 ? (
-              <div className="small text-muted">None in next 30 days</div>
+              <div className="small text-muted">No birthdays in the next 30 days.</div>
             ) : (
-              summary.upcoming_birthdays.slice(0, 2).map((b) => (
-                <div key={b.employee_id} className="small fw-medium text-truncate">
-                  {b.name} <span className="text-muted">({b.date})</span>
+              summary.upcoming_birthdays.map((b) => (
+                <div key={b.employee_id} className="d-flex justify-content-between small py-1 border-bottom">
+                  <span className="fw-medium">{b.name}</span>
+                  <span className="text-muted">{b.date}</span>
                 </div>
               ))
             )}
           </div>
         </div>
-
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="hrms-kpi-card h-100" onClick={() => navigate("/employees")}>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="text-muted small fw-semibold">Work Anniversaries</span>
-              <Award size={18} className="text-warning" />
+        <div className="col-md-6 col-xl-4">
+          <div className="hrms-card p-3 h-100">
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <Award size={17} className="text-success" />
+              <span className="fw-semibold small">Upcoming Work Anniversaries</span>
             </div>
             {(summary.upcoming_anniversaries || []).length === 0 ? (
-              <div className="small text-muted">None in next 30 days</div>
+              <div className="small text-muted">No work anniversaries in the next 30 days.</div>
             ) : (
-              summary.upcoming_anniversaries.slice(0, 2).map((a) => (
-                <div key={a.employee_id} className="small fw-medium text-truncate">
-                  {a.name} <span className="text-muted">({a.years} yr)</span>
+              summary.upcoming_anniversaries.map((a) => (
+                <div key={a.employee_id} className="d-flex justify-content-between small py-1 border-bottom">
+                  <span className="fw-medium">{a.name} ({a.years}y)</span>
+                  <span className="text-muted">{a.date}</span>
                 </div>
               ))
             )}
+          </div>
+        </div>
+        <div className="col-12 col-xl-4">
+          <div className="hrms-card p-3 h-100 d-flex flex-column justify-content-between">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="fw-semibold small">Leave Requests ({filters.year})</span>
+              <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" onClick={() => navigate(`/leave?year=${filters.year}`)}>
+                View List
+              </button>
+            </div>
+            <div className="d-flex gap-2 flex-wrap">
+              <button type="button" className="btn btn-outline-warning btn-sm flex-fill" onClick={() => navigate(`/leave?year=${filters.year}&status=pending`)}>
+                Pending: <strong>{leaveCounts.pending ?? 0}</strong>
+              </button>
+              <button type="button" className="btn btn-outline-success btn-sm flex-fill" onClick={() => navigate(`/leave?year=${filters.year}&status=approved`)}>
+                Approved: <strong>{leaveCounts.approved ?? 0}</strong>
+              </button>
+              <button type="button" className="btn btn-outline-danger btn-sm flex-fill" onClick={() => navigate(`/leave?year=${filters.year}&status=rejected`)}>
+                Rejected: <strong>{leaveCounts.rejected ?? 0}</strong>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Interactive Recharts Grid */}
+      {/* Consolidated 4 Non-Redundant Charts (2x2 Grid, #6 & #9) */}
       <div className="row g-3">
-        <div className="col-lg-8">
-          <ChartCard title="1. Monthly Attendance Trend" loading={loading} empty={(charts.attendance_trend || []).length === 0}>
-            <ResponsiveContainer width="100%" height={270}>
+        <div className="col-lg-6">
+          <ChartCard title={`Monthly Attendance Trend (${MONTH_NAMES[filters.month - 1]} ${filters.year})`} loading={loading} empty={!charts.attendance_trend?.length}>
+            <ResponsiveContainer width="100%" height={260}>
               <LineChart data={charts.attendance_trend || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" />
-                <XAxis dataKey="date" fontSize={12} />
-                <YAxis fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: axisTickColor }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="present" name="Present" stroke="#0f2c3f" strokeWidth={2.5} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Line type="monotone" dataKey="present" name="Present" stroke={primarySeriesStroke} strokeWidth={2.4} dot={{ r: 2.5 }} />
                 <Line type="monotone" dataKey="late" name="Late" stroke="#f59e0b" strokeWidth={2} />
-                <Line type="monotone" dataKey="absent" name="Absent" stroke="#ff4757" strokeWidth={2} />
+                <Line type="monotone" dataKey="absent" name="Absent" stroke="#ff4757" strokeWidth={2.2} />
               </LineChart>
             </ResponsiveContainer>
           </ChartCard>
         </div>
 
-        <div className="col-lg-4">
-          <ChartCard title="2. Department Distribution" loading={loading} empty={(charts.department_distribution || []).length === 0}>
-            <ResponsiveContainer width="100%" height={270}>
-              <PieChart>
-                <Pie data={charts.department_distribution || []} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
-                  {(charts.department_distribution || []).map((_, idx) => (
-                    <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+        <div className="col-lg-6">
+          <ChartCard title="Department Distribution" loading={loading} empty={!deptDist.length}>
+            <div className="row align-items-center g-2" style={{ minHeight: 260 }}>
+              <div className="col-sm-6" style={{ height: 240 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={deptDist}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={48}
+                      outerRadius={78}
+                      paddingAngle={2}
+                      label={false}
+                      labelLine={false}
+                    >
+                      {deptDist.map((_, idx) => (
+                        <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(val, name) => [`${val} employees`, name]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="col-sm-6" style={{ maxHeight: 235, overflowY: "auto" }}>
+                <div className="d-flex flex-column gap-2 pe-1">
+                  {deptDist.map((item, idx) => {
+                    const pct = totalDeptHeadcount > 0 ? Math.round((item.value / totalDeptHeadcount) * 100) : 0;
+                    return (
+                      <div key={item.code || item.name} className="d-flex align-items-center justify-content-between gap-2 small">
+                        <div className="d-flex align-items-center gap-2 min-w-0">
+                          <span
+                            className="rounded-circle flex-shrink-0"
+                            style={{ width: 10, height: 10, backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                          />
+                          <span className="text-truncate" title={item.name} style={{ maxWidth: 165 }}>
+                            {item.name}
+                          </span>
+                        </div>
+                        <span className="fw-semibold flex-shrink-0">
+                          {item.value} ({pct}%)
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </ChartCard>
         </div>
 
         <div className="col-lg-6">
-          <ChartCard title="3. Leave Statistics (Days)" loading={loading} empty={(charts.leave_statistics || []).length === 0}>
+          <ChartCard title={`Leave Statistics (Days — ${filters.year})`} loading={loading} empty={!charts.leave_statistics?.length}>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={charts.leave_statistics || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" />
-                <XAxis dataKey="name" fontSize={12} />
-                <YAxis fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: axisTickColor }} />
+                <YAxis tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip />
-                <Legend />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="approved" name="Approved" fill="#10b981" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="pending" name="Pending" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="rejected" name="Rejected" fill="#ff4757" radius={[4, 4, 0, 0]} />
@@ -302,134 +425,115 @@ export default function DashboardPage() {
           </ChartCard>
         </div>
 
-        <div className="col-lg-6">
-          <ChartCard
-            title="4. Payroll Overview"
-            loading={loading}
-            empty={!hasRole("company_admin", "payroll_finance") || (charts.payroll_overview || []).length === 0}
-            emptyText={hasRole("company_admin", "payroll_finance") ? "No payroll runs for this year." : "Restricted to Payroll & Admin roles."}
-          >
-            <ResponsiveContainer width="100%" height={260}>
-              <AreaChart data={charts.payroll_overview || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" />
-                <XAxis dataKey="period" fontSize={12} />
-                <YAxis fontSize={12} />
-                <Tooltip />
-                <Legend />
-                <Area type="monotone" dataKey="gross" name="Gross Pay" stroke="#0f2c3f" fill="#0f2c3f33" />
-                <Area type="monotone" dataKey="net" name="Net Pay" stroke="#ff4757" fill="#ff475733" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
-
-        <div className="col-lg-6">
-          <ChartCard title="5. Employee Performance (Avg Rating)" loading={loading} empty={(charts.performance_summary || []).length === 0}>
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={charts.performance_summary || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" />
-                <XAxis dataKey="department" fontSize={12} />
-                <YAxis domain={[0, 5]} fontSize={12} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="avg_rating" name="Avg Rating (out of 5)" fill="#ff4757" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
-
-        <div className="col-lg-6">
-          <ChartCard title="6. Employee Growth" loading={loading} empty={(charts.employee_growth || []).length === 0}>
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={charts.employee_growth || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e7ec" />
-                <XAxis dataKey="month" fontSize={12} />
-                <YAxis fontSize={12} />
-                <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="headcount" name="Total Headcount" stroke="#0f2c3f" strokeWidth={2.5} />
-                <Line type="monotone" dataKey="new_hires" name="New Hires" stroke="#10b981" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
-          </ChartCard>
-        </div>
+        {hasRole("company_admin", "payroll_finance") ? (
+          <div className="col-lg-6">
+            <ChartCard title={`Payroll Overview (${filters.year})`} loading={loading} empty={!charts.payroll_overview?.length}>
+              <ResponsiveContainer width="100%" height={260}>
+                <AreaChart data={charts.payroll_overview || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                  <XAxis dataKey="period" tick={{ fontSize: 11, fill: axisTickColor }} />
+                  <YAxis tick={{ fontSize: 11, fill: axisTickColor }} />
+                  <Tooltip formatter={(val) => `₹${Number(val || 0).toLocaleString("en-IN")}`} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Area type="monotone" dataKey="gross" name="Gross Pay (₹)" stroke={primarySeriesStroke} fill={primarySeriesStroke} fillOpacity={0.14} />
+                  <Area type="monotone" dataKey="net" name="Net Pay (₹)" stroke="#10b981" fill="#10b981" fillOpacity={0.22} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+        ) : (
+          <div className="col-lg-6">
+            <ChartCard title={`Employee Performance (${filters.year})`} loading={loading} empty={!charts.performance_summary?.length}>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={charts.performance_summary || []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
+                  <XAxis dataKey="department" tick={{ fontSize: 11, fill: axisTickColor }} />
+                  <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: axisTickColor }} />
+                  <Tooltip />
+                  <Bar dataKey="avg_rating" name="Avg Rating" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+        )}
       </div>
 
-      {/* Template-inspired "Featured Jobs" & "Our Employees" Quick Showcase */}
-      {(jobsPreview.length > 0 || teamPreview.length > 0) && (
-        <div className="row g-3">
-          {jobsPreview.length > 0 && (
-            <div className="col-lg-6">
-              <div className="hrms-card p-3 h-100">
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h6 className="fw-bold mb-0">Featured Openings</h6>
-                  <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => navigate("/recruitment")}>View All</button>
-                </div>
-                <div className="d-flex flex-column gap-2">
-                  {jobsPreview.map((j) => (
-                    <div key={j.id} className="hrms-job-row">
-                      <div className="d-flex align-items-center gap-3">
-                        <div className="hrms-icon-box bg-danger bg-opacity-10 text-brand">
-                          <Briefcase size={18} />
-                        </div>
-                        <div>
-                          <div className="fw-semibold small">{j.title}</div>
-                          <div className="text-muted" style={{ fontSize: "0.75rem" }}>
-                            {j.department_name || "General"} • {j.salary_range || "Competitive"}
-                          </div>
-                        </div>
-                      </div>
-                      <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => navigate("/recruitment")}>
-                        Review ({j.candidate_count})
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+      {/* Featured Open Jobs Preview (Employee Card "Our Employees" removed per #5; full directory lives in Employees module) */}
+      {hasRole("company_admin", "hr_manager", "manager") && (
+        <div className="hrms-card p-3">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="d-flex align-items-center gap-2">
+              <Briefcase size={18} className="text-brand" />
+              <h6 className="fw-bold mb-0">Featured Job Openings</h6>
             </div>
-          )}
-
-          {teamPreview.length > 0 && (
-            <div className={jobsPreview.length > 0 ? "col-lg-6" : "col-12"}>
-              <div className="hrms-card p-3 h-100">
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h6 className="fw-bold mb-0">Our Employees</h6>
-                  <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => navigate("/employees")}>Directory</button>
-                </div>
-                <div className="row g-2">
-                  {teamPreview.map((emp) => (
-                    <div key={emp.id} className="col-sm-4">
-                      <div className="hrms-profile-card h-100 p-3" style={{ cursor: "pointer" }} onClick={() => navigate(`/employees/${emp.id}`)}>
-                        <div className="hrms-avatar-circle mx-auto mb-2" style={{ width: 52, height: 52, fontSize: "1rem" }}>
-                          {emp.first_name[0]}{emp.last_name[0]}
-                        </div>
-                        <div className="fw-bold small text-truncate">{emp.full_name}</div>
-                        <div className="text-muted text-truncate" style={{ fontSize: "0.72rem" }}>{emp.designation_title || "Staff"}</div>
-                      </div>
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => navigate("/recruitment")}>
+              View All
+            </button>
+          </div>
+          {jobsPreview.length === 0 ? (
+            <div className="text-muted small py-2">No active job postings.</div>
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {jobsPreview.map((job) => (
+                <div key={job.id} className="hrms-job-row">
+                  <div>
+                    <div className="fw-semibold">{job.title}</div>
+                    <div className="small text-muted">
+                      {job.department_name || "General"} • {job.branch_name || "HQ"} • {job.openings_count} opening(s)
                     </div>
-                  ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm px-3"
+                    onClick={() => navigate(`/recruitment?job_id=${job.id}`)}
+                  >
+                    View Applicants ({job.applicant_count || 0})
+                  </button>
                 </div>
-              </div>
+              ))}
             </div>
           )}
         </div>
       )}
+
+      {/* Absent Today Modal (#18) */}
+      <ModalDialog show={showAbsentModal} title={`Absent Today (${summary.today || "Today"} — ${absentPagination.total})`} size="lg" onClose={() => setShowAbsentModal(false)}>
+        <DataTable
+          loading={absentLoading}
+          data={absentRows}
+          searchValue={absentSearch}
+          onSearchChange={(val) => {
+            setAbsentSearch(val);
+            setAbsentPage(1);
+          }}
+          searchPlaceholder="Search absent employees..."
+          pagination={absentPagination}
+          onPageChange={setAbsentPage}
+          emptyMessage="Zero absent employees today."
+          columns={[
+            { header: "Emp Code", accessor: "employee_code", render: (r) => <span className="fw-semibold text-brand">{r.employee_code}</span> },
+            { header: "Name", accessor: "employee_name", render: (r) => <span className="fw-semibold">{r.employee_name}</span> },
+            { header: "Department", accessor: "department_name" },
+            { header: "Status", accessor: "status", render: (r) => <StatusBadge status={r.status} /> },
+            { header: "Reason", accessor: "reason" },
+          ]}
+        />
+      </ModalDialog>
     </div>
   );
 }
 
-function ChartCard({ title, loading, empty, emptyText = "No data available for selected filters.", children }) {
+function ChartCard({ title, loading, empty, children }) {
   return (
     <div className="hrms-card p-3 h-100">
       <div className="fw-bold small mb-3">{title}</div>
       {loading ? (
-        <div className="d-flex align-items-center justify-content-center" style={{ height: 260 }}>
-          <div className="spinner-border text-primary spinner-border-sm me-2" />
-          <span className="small text-muted">Loading chart...</span>
+        <div className="d-flex align-items-center justify-content-center text-muted small" style={{ height: 260 }}>
+          <div className="spinner-border spinner-border-sm text-primary me-2" /> Loading chart...
         </div>
       ) : empty ? (
         <div className="d-flex align-items-center justify-content-center text-muted small" style={{ height: 260 }}>
-          {emptyText}
+          No data available for the selected filters.
         </div>
       ) : (
         children

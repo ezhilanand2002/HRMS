@@ -1,11 +1,12 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "../pages/LoginPage";
 import DataTable from "../components/DataTable";
 import { ModalDialog } from "../components/ModalDialog";
 import DashboardPage from "../pages/DashboardPage";
+import ReportsPage from "../pages/ReportsPage";
 import { ToastProvider } from "../context/ToastContext";
 import * as AuthCtx from "../context/AuthContext";
 import api from "../services/api";
@@ -24,20 +25,34 @@ vi.mock("../services/api", async () => {
 });
 
 describe("Admin Frontend Components & Integration", () => {
-  it("validates LoginPage form inputs and shows error messages", async () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  it("renders LoginPage without category tabs, validates inputs, and redirects by role (#1)", async () => {
+    const loginMock = vi.fn().mockResolvedValue({ user: { primary_role: "payroll_finance", roles: ["payroll_finance"] } });
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
-      login: vi.fn(),
       user: null,
+      login: loginMock,
+      logout: vi.fn(),
+      theme: "light",
+      toggleTheme: vi.fn(),
       hasRole: () => false,
     });
 
     render(
       <ToastProvider>
-        <MemoryRouter>
-          <LoginPage />
+        <MemoryRouter initialEntries={["/login"]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/payroll" element={<div>Payroll Workspace Landing</div>} />
+          </Routes>
         </MemoryRouter>
       </ToastProvider>
     );
+
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Sign In to Dashboard/i }));
     await waitFor(() => {
@@ -45,20 +60,28 @@ describe("Admin Frontend Components & Integration", () => {
       expect(screen.getByText(/Password is required/i)).toBeInTheDocument();
     });
 
+    const emailInput = screen.getByLabelText("Work Email");
     const pwdInput = screen.getByLabelText("Password");
     expect(pwdInput).toHaveAttribute("type", "password");
     fireEvent.click(screen.getByRole("button", { name: /Show password/i }));
     expect(pwdInput).toHaveAttribute("type", "text");
 
-    fireEvent.click(screen.getByRole("tab", { name: /Payroll/i }));
-    expect(screen.getByLabelText("Work Email")).toHaveAttribute("placeholder", "payroll@qorolabs.com");
+    fireEvent.change(emailInput, { target: { value: "  payroll@qorolabs.com  " } });
+    fireEvent.change(pwdInput, { target: { value: "Payroll@123" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sign In to Dashboard/i }));
+
+    await waitFor(() => {
+      expect(loginMock).toHaveBeenCalledWith("payroll@qorolabs.com", "Payroll@123");
+      expect(screen.getByText("Payroll Workspace Landing")).toBeInTheDocument();
+    });
   });
 
-  it("filters and sorts DataTable rows cleanly", () => {
+  it("filters, sorts, and paginates DataTable rows cleanly (#34)", () => {
     const rows = [
       { id: 1, employee_code: "EMP-0001", full_name: "Anand Sharma", employment_status: "active" },
       { id: 2, employee_code: "EMP-0002", full_name: "Priya Nair", employment_status: "probation" },
     ];
+    const onPageChange = vi.fn();
     render(
       <DataTable
         columns={[
@@ -66,11 +89,16 @@ describe("Admin Frontend Components & Integration", () => {
           { header: "Name", accessor: "full_name" },
         ]}
         data={rows}
+        pagination={{ page: 1, per_page: 2, total: 6, pages: 3, has_next: true, has_prev: false }}
+        onPageChange={onPageChange}
       />
     );
 
     expect(screen.getByText("Anand Sharma")).toBeInTheDocument();
     expect(screen.getByText("Priya Nair")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
 
     fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "Priya" } });
     expect(screen.queryByText("Anand Sharma")).not.toBeInTheDocument();
@@ -89,15 +117,24 @@ describe("Admin Frontend Components & Integration", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("loads DashboardPage KPIs and responds to department filter", async () => {
+  it("loads DashboardPage KPIs and responds to department filter and Absent Today click (#18)", async () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
       user: { full_name: "Anand Sharma", roles: ["company_admin"] },
+      theme: "light",
       hasRole: () => true,
     });
 
     api.get.mockImplementation((url) => {
       if (url.startsWith("/departments")) {
         return Promise.resolve({ data: { items: [{ id: 1, name: "Engineering" }] } });
+      }
+      if (url.startsWith("/attendance/absent")) {
+        return Promise.resolve({
+          data: {
+            items: [{ employee_id: 2, employee_code: "EMP-0002", employee_name: "Priya Nair", department_name: "Engineering", status: "absent", reason: "No check-in" }],
+            pagination: { page: 1, per_page: 20, total: 1, pages: 1, has_next: false, has_prev: false },
+          },
+        });
       }
       return Promise.resolve({
         data: {
@@ -108,9 +145,11 @@ describe("Admin Frontend Components & Integration", () => {
             on_leave_today: 1,
             absent_today: 1,
             pending_leave_approvals: 2,
+            leave_counts: { all: 4, pending: 2, approved: 2, rejected: 0 },
             monthly_payroll: 55000,
             upcoming_birthdays: [],
             upcoming_anniversaries: [],
+            today: "2026-12-28",
           },
           charts: {
             attendance_trend: [{ date: "01 Dec", present: 6, late: 1, absent: 0 }],
@@ -140,6 +179,49 @@ describe("Admin Frontend Components & Integration", () => {
     fireEvent.change(screen.getByLabelText("Filter by department"), { target: { value: "1" } });
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith(expect.stringContaining("department_id=1"));
+    });
+
+    fireEvent.click(screen.getByText("Absent Today"));
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/attendance/absent"));
+      expect(screen.getByText("Priya Nair")).toBeInTheDocument();
+    });
+  });
+
+  it("displays full month names January-December on ReportsPage (#30)", async () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
+      user: { full_name: "Anand Sharma", roles: ["company_admin"] },
+      theme: "light",
+      hasRole: () => true,
+    });
+
+    api.get.mockImplementation((url) => {
+      if (url.startsWith("/departments")) {
+        return Promise.resolve({ data: { items: [{ id: 1, name: "Engineering" }] } });
+      }
+      return Promise.resolve({
+        data: {
+          items: [{ id: 1, run_code: "PR-2026-11", month: 11, month_name: "November", year: 2026, total_employees: 8, total_gross: 500000, total_net: 460000, status: "paid" }],
+          pagination: { page: 1, per_page: 25, total: 1, pages: 1, has_next: false, has_prev: false },
+        },
+      });
+    });
+
+    render(
+      <ToastProvider>
+        <MemoryRouter>
+          <ReportsPage />
+        </MemoryRouter>
+      </ToastProvider>
+    );
+
+    const monthSelect = screen.getByLabelText("Filter report by month");
+    expect(monthSelect).toHaveTextContent("January");
+    expect(monthSelect).toHaveTextContent("December");
+
+    fireEvent.click(screen.getByRole("button", { name: /Payroll Report/i }));
+    await waitFor(() => {
+      expect(screen.getByText("PR-2026-11")).toBeInTheDocument();
     });
   });
 });

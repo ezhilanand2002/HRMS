@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -23,6 +23,7 @@ import {
   Receipt,
   Search,
   Settings,
+  ShieldCheck,
   Sun,
   UserCheck,
   Users,
@@ -42,11 +43,11 @@ const NAV_GROUPS = [
   {
     label: "Time & Talent",
     items: [
-      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["company_admin", "hr_manager", "manager", "employee"] },
-      { to: "/leave", label: "Leave Management", icon: CalendarDays, roles: ["company_admin", "hr_manager", "manager", "employee"] },
+      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["company_admin", "hr_manager", "manager", "payroll_finance", "employee"] },
+      { to: "/leave", label: "Leave Management", icon: CalendarDays, roles: ["company_admin", "hr_manager", "manager", "payroll_finance", "employee"] },
       { to: "/performance", label: "Performance", icon: Award, roles: ["company_admin", "hr_manager", "manager", "employee"] },
       { to: "/recruitment", label: "Recruitment", icon: Briefcase, roles: ["company_admin", "hr_manager", "manager"] },
-      { to: "/onboarding", label: "Onboarding & Exit", icon: UserCheck, roles: ["company_admin", "hr_manager", "employee"] },
+      { to: "/onboarding", label: "Onboarding & Exit", icon: UserCheck, roles: ["company_admin", "hr_manager", "manager", "employee"] },
     ],
   },
   {
@@ -55,7 +56,7 @@ const NAV_GROUPS = [
       { to: "/payroll", label: "Payroll", icon: CreditCard, roles: ["company_admin", "payroll_finance"] },
       { to: "/payslips", label: "Payslips", icon: FileText, roles: ["company_admin", "payroll_finance", "employee"] },
       { to: "/expenses", label: "Expenses", icon: Receipt, roles: ["company_admin", "hr_manager", "payroll_finance", "employee"] },
-      { to: "/assets", label: "Assets", icon: Laptop, roles: ["company_admin", "hr_manager", "employee"] },
+      { to: "/assets", label: "Assets", icon: Laptop, roles: ["company_admin", "hr_manager", "manager", "employee"] },
       { to: "/hr-requests", label: "HR Requests & News", icon: HelpCircle, roles: ["company_admin", "hr_manager", "manager", "payroll_finance", "employee"] },
     ],
   },
@@ -63,6 +64,7 @@ const NAV_GROUPS = [
     label: "Insights & Admin",
     items: [
       { to: "/reports", label: "Reports & Analytics", icon: Activity, roles: ["company_admin", "hr_manager", "manager", "payroll_finance"] },
+      { to: "/users", label: "User Management", icon: ShieldCheck, roles: ["company_admin"] },
       { to: "/settings", label: "Company Settings", icon: Settings, roles: ["company_admin", "hr_manager"] },
     ],
   },
@@ -80,7 +82,7 @@ export default function DashboardLayout() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       const { data } = await api.get("/notifications?per_page=8");
       setNotifications(data.items || []);
@@ -88,15 +90,19 @@ export default function DashboardLayout() {
     } catch {
       // ignore transient polling failure
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchNotifications();
-  }, [location.pathname]);
+  }, [fetchNotifications]);
 
   const markAllRead = async () => {
-    await api.post("/notifications/read-all");
-    fetchNotifications();
+    try {
+      await api.post("/notifications/read-all");
+      fetchNotifications();
+    } catch {
+      // ignore
+    }
   };
 
   const handleQuickSearch = (e) => {
@@ -123,30 +129,31 @@ export default function DashboardLayout() {
           <div className="d-flex align-items-center gap-2 overflow-hidden">
             <div
               className="rounded-2 bg-brand text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: 34, height: 34 }}
+              style={{ width: 32, height: 32 }}
             >
               {(company?.name || "Q")[0]}
             </div>
             {!collapsed && (
               <div className="text-truncate">
                 <div className="fw-bold text-white small text-truncate">{company?.name || "QoroLabs HRMS"}</div>
-                <div className="text-secondary" style={{ fontSize: "0.68rem" }}>
-                  HR Crew Suite
+                <div style={{ fontSize: "0.7rem", color: "#94a3b8" }}>
+                  HR Suite
                 </div>
               </div>
             )}
           </div>
           <button
             type="button"
-            className="btn btn-sm text-secondary d-none d-lg-inline-flex p-1 border-0"
+            className="btn btn-sm text-light opacity-75 d-none d-lg-inline-flex p-1 border-0"
             onClick={() => setCollapsed((c) => !c)}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         </div>
 
-        <nav className="hrms-nav-scroll">
+        <nav className="hrms-nav-scroll" aria-label="Main navigation" tabIndex={0}>
           {NAV_GROUPS.map((group) => {
             const visibleItems = group.items.filter((item) => hasRole(...item.roles));
             if (visibleItems.length === 0) return null;
@@ -163,7 +170,7 @@ export default function DashboardLayout() {
                       className={({ isActive }) => `hrms-nav-link ${isActive ? "active" : ""}`}
                       title={collapsed ? item.label : undefined}
                     >
-                      <Icon size={18} className="flex-shrink-0" />
+                      <Icon size={17} className="flex-shrink-0" />
                       {!collapsed && <span className="text-truncate">{item.label}</span>}
                     </NavLink>
                   );
@@ -182,7 +189,7 @@ export default function DashboardLayout() {
               navigate("/login");
             }}
           >
-            <LogOut size={18} className="flex-shrink-0" />
+            <LogOut size={17} className="flex-shrink-0" />
             {!collapsed && <span>Sign Out</span>}
           </button>
         </div>
@@ -199,25 +206,27 @@ export default function DashboardLayout() {
             >
               <Menu size={18} />
             </button>
-            <form onSubmit={handleQuickSearch} className="d-none d-md-flex input-group input-group-sm" style={{ width: 270 }}>
-              <span className="input-group-text bg-transparent">
-                <Search size={14} className="text-muted" />
-              </span>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search employees..."
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-              />
-            </form>
+            {hasRole("company_admin", "hr_manager", "manager", "payroll_finance") && (
+              <form onSubmit={handleQuickSearch} className="d-none d-md-flex input-group input-group-sm" style={{ width: 250 }}>
+                <span className="input-group-text bg-transparent">
+                  <Search size={14} className="text-muted" />
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search employees..."
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                />
+              </form>
+            )}
             <div className="d-none d-xl-flex align-items-center gap-3 small fw-medium ms-2">
-              <NavLink to="/dashboard" className="text-decoration-none text-secondary">Home</NavLink>
+              <NavLink to="/dashboard" className={({ isActive }) => `text-decoration-none ${isActive ? "text-brand fw-semibold" : "text-secondary"}`}>Home</NavLink>
               {hasRole("company_admin", "hr_manager", "manager") && (
-                <NavLink to="/recruitment" className="text-decoration-none text-secondary">Job Openings</NavLink>
+                <NavLink to="/recruitment" className={({ isActive }) => `text-decoration-none ${isActive ? "text-brand fw-semibold" : "text-secondary"}`}>Job Openings</NavLink>
               )}
-              <NavLink to="/leave" className="text-decoration-none text-secondary">Leave</NavLink>
-              <NavLink to="/hr-requests" className="text-decoration-none text-secondary">Helpdesk</NavLink>
+              <NavLink to="/leave" className={({ isActive }) => `text-decoration-none ${isActive ? "text-brand fw-semibold" : "text-secondary"}`}>Leave</NavLink>
+              <NavLink to="/hr-requests" className={({ isActive }) => `text-decoration-none ${isActive ? "text-brand fw-semibold" : "text-secondary"}`}>Helpdesk</NavLink>
             </div>
           </div>
 
@@ -226,7 +235,7 @@ export default function DashboardLayout() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm d-none d-sm-inline-flex align-items-center gap-1 px-3"
-                onClick={() => navigate("/recruitment")}
+                onClick={() => navigate("/recruitment?action=post-job")}
               >
                 <Plus size={14} /> Job Post
               </button>
@@ -237,6 +246,7 @@ export default function DashboardLayout() {
               className="btn btn-outline-secondary btn-sm rounded-circle p-2 d-flex align-items-center justify-content-center"
               onClick={toggleTheme}
               title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
             >
               {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
             </button>
@@ -246,8 +256,10 @@ export default function DashboardLayout() {
                 type="button"
                 className="btn btn-outline-secondary btn-sm rounded-circle p-2 position-relative d-flex align-items-center justify-content-center"
                 onClick={() => {
-                  setShowNotifMenu((s) => !s);
+                  const next = !showNotifMenu;
+                  setShowNotifMenu(next);
                   setShowUserMenu(false);
+                  if (next) fetchNotifications();
                 }}
                 aria-label="Notifications"
               >
@@ -352,7 +364,6 @@ export default function DashboardLayout() {
               ))}
             </ol>
           </nav>
-
           <Outlet />
         </main>
       </div>

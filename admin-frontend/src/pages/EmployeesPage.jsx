@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, Edit3, LayoutGrid, List, Plus, Search, UserX } from "lucide-react";
+import { Edit3, Eye, LayoutGrid, List, Plus, Search, UserCheck, UserX } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import AuthAvatar from "../components/AuthAvatar";
 import DataTable, { StatusBadge } from "../components/DataTable";
 import { ConfirmModal, ModalDialog } from "../components/ModalDialog";
 import PageHeader from "../components/PageHeader";
+
+const PHONE_PATTERN = /^\d{10}$/;
 
 export default function EmployeesPage() {
   const { hasRole } = useAuth();
@@ -15,11 +18,12 @@ export default function EmployeesPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [viewMode, setViewMode] = useState("cards"); // 'cards' ("Our Employees" grid) or 'table'
+  const [viewMode, setViewMode] = useState("cards");
   const [employees, setEmployees] = useState([]);
-  const [pagination, setPagination] = useState(null);
+  const [pagination, setPagination] = useState({ page: 1, per_page: 20, total: 0, pages: 1, has_next: false, has_prev: false });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(searchParams.get("search") || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get("search") || "");
   const [deptFilter, setDeptFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "");
   const [page, setPage] = useState(1);
@@ -36,9 +40,33 @@ export default function EmployeesPage() {
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm();
   const canWrite = hasRole("company_admin", "hr_manager");
+  const abortRef = useRef(null);
 
   useEffect(() => {
-    Promise.all([api.get("/departments"), api.get("/designations"), api.get("/branches")])
+    const spSearch = searchParams.get("search") || "";
+    const spStatus = searchParams.get("status") || "";
+    if (spSearch !== search) {
+      setSearch(spSearch);
+      setDebouncedSearch(spSearch);
+      setPage(1);
+    }
+    if (spStatus && spStatus !== statusFilter) {
+      setStatusFilter(spStatus);
+      setPage(1);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    Promise.all([
+      api.get("/departments?per_page=100"),
+      api.get("/designations?per_page=100"),
+      api.get("/branches?per_page=100"),
+    ])
       .then(([d1, d2, d3]) => {
         setDepartments(d1.data.items || []);
         setDesignations(d2.data.items || []);
@@ -47,26 +75,30 @@ export default function EmployeesPage() {
       .catch(() => {});
   }, []);
 
-  const loadEmployees = async () => {
+  const loadEmployees = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     setLoading(true);
     try {
       const params = new URLSearchParams({ page, per_page: perPage });
-      if (search) params.append("search", search);
+      if (debouncedSearch.trim()) params.append("search", debouncedSearch.trim());
       if (deptFilter) params.append("department_id", deptFilter);
       if (statusFilter) params.append("status", statusFilter);
-      const { data } = await api.get(`/employees?${params.toString()}`);
+      const { data } = await api.get(`/employees?${params.toString()}`, { signal: ctrl.signal });
       setEmployees(data.items || []);
-      setPagination(data.pagination);
+      setPagination(data.pagination || { page: 1, per_page: perPage, total: 0, pages: 1, has_next: false, has_prev: false });
     } catch (err) {
-      showToast(getErrorMessage(err), "error");
+      const msg = getErrorMessage(err);
+      if (msg) showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, perPage, debouncedSearch, deptFilter, statusFilter, showToast]);
 
   useEffect(() => {
     loadEmployees();
-  }, [page, perPage, search, deptFilter, statusFilter]);
+  }, [loadEmployees]);
 
   const openCreateModal = () => {
     setEditingEmp(null);
@@ -108,10 +140,24 @@ export default function EmployeesPage() {
   };
 
   const onSubmit = async (values) => {
+    const first_name = (values.first_name || "").trim();
+    const last_name = (values.last_name || "").trim();
+    const email = (values.email || "").trim();
+    const phone = (values.phone || "").trim();
+    if (!first_name || !last_name || !email || !PHONE_PATTERN.test(phone)) {
+      showToast("First name, last name, email, and a 10-digit phone number are required.", "error");
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         ...values,
+        first_name,
+        last_name,
+        email,
+        phone,
+        work_location: (values.work_location || "").trim() || "Office",
         department_id: values.department_id ? Number(values.department_id) : null,
         designation_id: values.designation_id ? Number(values.designation_id) : null,
         branch_id: values.branch_id ? Number(values.branch_id) : null,
@@ -139,8 +185,13 @@ export default function EmployeesPage() {
     if (!deactivateTarget) return;
     setSaving(true);
     try {
-      await api.delete(`/employees/${deactivateTarget.id}`);
-      showToast(`${deactivateTarget.full_name} deactivated.`);
+      if (deactivateTarget.employment_status === "inactive") {
+        await api.put(`/employees/${deactivateTarget.id}`, { employment_status: "active" });
+        showToast(`${deactivateTarget.full_name} reactivated.`);
+      } else {
+        await api.delete(`/employees/${deactivateTarget.id}`);
+        showToast(`${deactivateTarget.full_name} deactivated.`);
+      }
       setDeactivateTarget(null);
       loadEmployees();
     } catch (err) {
@@ -162,10 +213,10 @@ export default function EmployeesPage() {
         </div>
       ),
     },
+    { header: "Phone", accessor: "phone" },
     { header: "Department", accessor: "department_name" },
     { header: "Designation", accessor: "designation_title" },
     { header: "Branch", accessor: "branch_name" },
-    { header: "Joining Date", accessor: "joining_date" },
     { header: "Status", accessor: "employment_status", render: (r) => <StatusBadge status={r.employment_status} /> },
     {
       header: "Actions",
@@ -181,8 +232,13 @@ export default function EmployeesPage() {
               <button type="button" className="btn btn-outline-primary" title="Edit" onClick={() => openEditModal(r)}>
                 <Edit3 size={14} />
               </button>
-              <button type="button" className="btn btn-outline-danger" title="Deactivate" onClick={() => setDeactivateTarget(r)}>
-                <UserX size={14} />
+              <button
+                type="button"
+                className={`btn ${r.employment_status === "inactive" ? "btn-outline-success" : "btn-outline-danger"}`}
+                title={r.employment_status === "inactive" ? "Reactivate" : "Deactivate"}
+                onClick={() => setDeactivateTarget(r)}
+              >
+                {r.employment_status === "inactive" ? <UserCheck size={14} /> : <UserX size={14} />}
               </button>
             </>
           )}
@@ -221,7 +277,7 @@ export default function EmployeesPage() {
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="Search name, email, or EMP code..."
+              placeholder="Search name, email, phone, or EMP code..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -261,53 +317,90 @@ export default function EmployeesPage() {
               <option value="resigned">Resigned</option>
             </select>
           </div>
-          <button type="button" className="btn btn-primary btn-sm px-3" onClick={loadEmployees}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm px-3"
+            onClick={() => {
+              setDebouncedSearch(search);
+              setPage(1);
+            }}
+          >
             Search
           </button>
         </div>
       </PageHeader>
 
       {viewMode === "cards" ? (
-        <div className="row g-3">
-          {loading ? (
-            <div className="col-12 text-center py-5 text-muted">Loading employees...</div>
-          ) : employees.length === 0 ? (
-            <div className="col-12 text-center py-5 text-muted">No employees match your filter.</div>
-          ) : (
-            employees.map((emp) => (
-              <div key={emp.id} className="col-sm-6 col-lg-4 col-xl-3">
-                <div className="hrms-profile-card h-100 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                      <span className="small fw-semibold text-muted">{emp.employee_code}</span>
-                      <StatusBadge status={emp.employment_status} />
+        <div className="d-flex flex-column gap-3">
+          <div className="row g-3">
+            {loading ? (
+              <div className="col-12 text-center py-5 text-muted">
+                <div className="spinner-border spinner-border-sm text-primary me-2" /> Loading employees...
+              </div>
+            ) : employees.length === 0 ? (
+              <div className="col-12 text-center py-5 text-muted">No employees match your filter.</div>
+            ) : (
+              employees.map((emp) => (
+                <div key={emp.id} className="col-sm-6 col-lg-4 col-xl-3">
+                  <div className="hrms-profile-card h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div className="d-flex justify-content-between align-items-center mb-2">
+                        <span className="small fw-semibold text-muted">{emp.employee_code}</span>
+                        <StatusBadge status={emp.employment_status} />
+                      </div>
+                      <AuthAvatar
+                        employeeId={emp.id}
+                        avatarUrl={emp.avatar_url}
+                        firstName={emp.first_name}
+                        lastName={emp.last_name}
+                        size={64}
+                        className="mx-auto mb-3"
+                      />
+                      <h6 className="fw-bold mb-0">{emp.full_name}</h6>
+                      <div className="text-brand small fw-semibold mb-1">{emp.designation_title || "Team Member"}</div>
+                      <div className="text-muted small mb-2">{emp.department_name || "General"} • {emp.branch_name || "HQ"}</div>
+                      <div className="text-muted text-truncate" style={{ fontSize: "0.78rem" }}>{emp.email}</div>
+                      {emp.phone && <div className="text-muted" style={{ fontSize: "0.76rem" }}>{emp.phone}</div>}
                     </div>
-                    <div className="hrms-avatar-circle mx-auto mb-3">
-                      {emp.first_name[0]}{emp.last_name[0]}
+                    <div className="d-flex justify-content-center gap-2 mt-3 pt-3 border-top">
+                      <button type="button" className="btn btn-sm btn-outline-primary flex-grow-1" onClick={() => navigate(`/employees/${emp.id}`)}>
+                        View Profile
+                      </button>
+                      {canWrite && (
+                        <>
+                          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openEditModal(emp)} title="Edit">
+                            <Edit3 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${emp.employment_status === "inactive" ? "btn-outline-success" : "btn-outline-danger"}`}
+                            onClick={() => setDeactivateTarget(emp)}
+                            title={emp.employment_status === "inactive" ? "Reactivate" : "Deactivate"}
+                          >
+                            {emp.employment_status === "inactive" ? <UserCheck size={14} /> : <UserX size={14} />}
+                          </button>
+                        </>
+                      )}
                     </div>
-                    <h6 className="fw-bold mb-0">{emp.full_name}</h6>
-                    <div className="text-brand small fw-semibold mb-1">{emp.designation_title || "Team Member"}</div>
-                    <div className="text-muted small mb-2">{emp.department_name || "General"} • {emp.branch_name || "HQ"}</div>
-                    <div className="text-muted text-truncate" style={{ fontSize: "0.76rem" }}>{emp.email}</div>
-                  </div>
-                  <div className="d-flex justify-content-center gap-2 mt-3 pt-3 border-top">
-                    <button type="button" className="btn btn-sm btn-outline-primary flex-grow-1" onClick={() => navigate(`/employees/${emp.id}`)}>
-                      View Profile
-                    </button>
-                    {canWrite && (
-                      <>
-                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openEditModal(emp)} title="Edit">
-                          <Edit3 size={14} />
-                        </button>
-                        <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setDeactivateTarget(emp)} title="Deactivate">
-                          <UserX size={14} />
-                        </button>
-                      </>
-                    )}
                   </div>
                 </div>
+              ))
+            )}
+          </div>
+          {pagination && (
+            <div className="hrms-card p-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+              <span className="text-muted">
+                Page <strong>{pagination.page}</strong> of <strong>{Math.max(1, pagination.pages || 1)}</strong> ({pagination.total} total)
+              </span>
+              <div className="btn-group btn-group-sm">
+                <button type="button" className="btn btn-outline-secondary" disabled={!pagination.has_prev} onClick={() => setPage(pagination.page - 1)}>
+                  Previous
+                </button>
+                <button type="button" className="btn btn-outline-secondary" disabled={!pagination.has_next} onClick={() => setPage(pagination.page + 1)}>
+                  Next
+                </button>
               </div>
-            ))
+            </div>
           )}
         </div>
       ) : (
@@ -320,7 +413,7 @@ export default function EmployeesPage() {
             setSearch(val);
             setPage(1);
           }}
-          searchPlaceholder="Search name, email, or EMP code..."
+          searchPlaceholder="Search name, email, phone, or EMP code..."
           pagination={pagination}
           onPageChange={setPage}
           onPageSizeChange={(sz) => {
@@ -336,22 +429,54 @@ export default function EmployeesPage() {
         title={editingEmp ? `Edit Employee (${editingEmp.employee_code})` : "Add New Employee"}
         onClose={() => setShowFormModal(false)}
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="row g-3">
+        <form onSubmit={handleSubmit(onSubmit)} className="row g-3" noValidate>
           <div className="col-md-6">
             <label className="form-label small fw-semibold">First Name *</label>
-            <input className={`form-control form-control-sm ${errors.first_name ? "is-invalid" : ""}`} {...register("first_name", { required: "First name is required" })} />
+            <input
+              className={`form-control form-control-sm ${errors.first_name ? "is-invalid" : ""}`}
+              {...register("first_name", {
+                required: "First name is required",
+                validate: (v) => Boolean(v && v.trim()) || "First name cannot be spaces only",
+              })}
+            />
+            {errors.first_name && <div className="invalid-feedback">{errors.first_name.message}</div>}
           </div>
           <div className="col-md-6">
             <label className="form-label small fw-semibold">Last Name *</label>
-            <input className={`form-control form-control-sm ${errors.last_name ? "is-invalid" : ""}`} {...register("last_name", { required: "Last name is required" })} />
+            <input
+              className={`form-control form-control-sm ${errors.last_name ? "is-invalid" : ""}`}
+              {...register("last_name", {
+                required: "Last name is required",
+                validate: (v) => Boolean(v && v.trim()) || "Last name cannot be spaces only",
+              })}
+            />
+            {errors.last_name && <div className="invalid-feedback">{errors.last_name.message}</div>}
           </div>
           <div className="col-md-6">
             <label className="form-label small fw-semibold">Work Email *</label>
-            <input type="email" className={`form-control form-control-sm ${errors.email ? "is-invalid" : ""}`} {...register("email", { required: "Valid email is required" })} />
+            <input
+              type="email"
+              className={`form-control form-control-sm ${errors.email ? "is-invalid" : ""}`}
+              {...register("email", {
+                required: "Valid email is required",
+                validate: (v) => Boolean(v && v.trim()) || "Email cannot be spaces only",
+              })}
+            />
+            {errors.email && <div className="invalid-feedback">{errors.email.message}</div>}
           </div>
           <div className="col-md-6">
-            <label className="form-label small fw-semibold">Phone</label>
-            <input className="form-control form-control-sm" {...register("phone")} />
+            <label className="form-label small fw-semibold">Phone (10 digits) *</label>
+            <input
+              type="tel"
+              maxLength={10}
+              placeholder="9845010100"
+              className={`form-control form-control-sm ${errors.phone ? "is-invalid" : ""}`}
+              {...register("phone", {
+                required: "10-digit phone number is required",
+                validate: (v) => PHONE_PATTERN.test((v || "").trim()) || "Enter exactly 10 digits (0-9 only).",
+              })}
+            />
+            {errors.phone && <div className="invalid-feedback">{errors.phone.message}</div>}
           </div>
           <div className="col-md-4">
             <label className="form-label small fw-semibold">Department</label>
@@ -409,7 +534,7 @@ export default function EmployeesPage() {
             </div>
           )}
           <div className="col-12 d-flex justify-content-end gap-2 mt-3">
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowFormModal(false)}>Cancel</button>
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowFormModal(false)} disabled={saving}>Cancel</button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>{saving ? "Saving..." : "Save Employee"}</button>
           </div>
         </form>
@@ -417,9 +542,14 @@ export default function EmployeesPage() {
 
       <ConfirmModal
         show={Boolean(deactivateTarget)}
-        title="Deactivate Employee"
-        message={`Are you sure you want to deactivate ${deactivateTarget?.full_name} (${deactivateTarget?.employee_code})? Their user login will also be disabled.`}
-        confirmText="Deactivate"
+        title={deactivateTarget?.employment_status === "inactive" ? "Reactivate Employee" : "Deactivate Employee"}
+        message={
+          deactivateTarget?.employment_status === "inactive"
+            ? `Reactivate ${deactivateTarget?.full_name} (${deactivateTarget?.employee_code})? Their account will be re-enabled.`
+            : `Are you sure you want to deactivate ${deactivateTarget?.full_name} (${deactivateTarget?.employee_code})? Their user login will also be disabled.`
+        }
+        confirmText={deactivateTarget?.employment_status === "inactive" ? "Reactivate" : "Deactivate"}
+        variant={deactivateTarget?.employment_status === "inactive" ? "success" : "danger"}
         onConfirm={handleDeactivate}
         onCancel={() => setDeactivateTarget(null)}
         loading={saving}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Eye, Printer } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
 import { useToast } from "../context/ToastContext";
@@ -6,18 +6,36 @@ import DataTable from "../components/DataTable";
 import { ModalDialog } from "../components/ModalDialog";
 import PageHeader from "../components/PageHeader";
 
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
 export default function PayslipsPage() {
   const { showToast } = useToast();
   const [slips, setSlips] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
 
+  const loadPayslips = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get(`/payslips?page=${page}&per_page=20`);
+      setSlips(res.data.items || []);
+      setPagination(res.data.pagination || null);
+    } catch (err) {
+      const msg = getErrorMessage(err);
+      if (msg) showToast(msg, "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, showToast]);
+
   useEffect(() => {
-    api.get("/payslips")
-      .then((res) => setSlips(res.data.items || []))
-      .catch((err) => showToast(getErrorMessage(err), "error"))
-      .finally(() => setLoading(false));
-  }, []);
+    loadPayslips();
+  }, [loadPayslips]);
 
   return (
     <div className="d-flex flex-column gap-4">
@@ -30,14 +48,21 @@ export default function PayslipsPage() {
       <DataTable
         loading={loading}
         data={slips}
+        pagination={pagination}
+        onPageChange={setPage}
         exportFilename="payslips.csv"
         columns={[
           { header: "Payslip #", accessor: "payslip_number", render: (r) => <span className="fw-semibold text-brand">{r.payslip_number}</span> },
           { header: "Employee", accessor: "employee_name" },
-          { header: "Period", accessor: "month", render: (r) => `${String(r.month).padStart(2, "0")}/${r.year}` },
-          { header: "Gross Pay", accessor: "gross_pay", render: (r) => `₹${r.gross_pay.toLocaleString("en-IN")}` },
-          { header: "Deductions", accessor: "total_deductions", render: (r) => `₹${r.total_deductions.toLocaleString("en-IN")}` },
-          { header: "Net Pay", accessor: "net_pay", render: (r) => <span className="fw-bold text-success">₹{r.net_pay.toLocaleString("en-IN")}</span> },
+          {
+            header: "Period",
+            accessor: "month",
+            render: (r) => `${MONTH_NAMES[(r.month || 1) - 1]} ${r.year}`,
+            exportValue: (r) => `${MONTH_NAMES[(r.month || 1) - 1]} ${r.year}`,
+          },
+          { header: "Gross Pay", accessor: "gross_pay", render: (r) => `₹${Number(r.gross_pay || 0).toLocaleString("en-IN")}` },
+          { header: "Deductions", accessor: "total_deductions", render: (r) => `₹${Number(r.total_deductions || 0).toLocaleString("en-IN")}` },
+          { header: "Net Pay", accessor: "net_pay", render: (r) => <span className="fw-bold text-success">₹{Number(r.net_pay || 0).toLocaleString("en-IN")}</span> },
           {
             header: "Actions",
             align: "right",
@@ -57,7 +82,7 @@ export default function PayslipsPage() {
             <div className="d-flex justify-content-between border-bottom pb-2">
               <div>
                 <h5 className="fw-bold mb-0">{selected.snapshot_data?.company_name || "QoroLabs Technologies"}</h5>
-                <div className="small text-muted">Period: {String(selected.month).padStart(2, "0")}/{selected.year}</div>
+                <div className="small text-muted">Period: {MONTH_NAMES[(selected.month || 1) - 1]} {selected.year}</div>
               </div>
               <button type="button" className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onClick={() => window.print()}>
                 <Printer size={14} /> Print
@@ -95,7 +120,7 @@ export default function PayslipsPage() {
             </div>
             <div className="p-3 rounded-3 bg-success bg-opacity-10 d-flex justify-content-between align-items-center">
               <span className="fw-semibold">Net Salary Payable</span>
-              <span className="fs-5 fw-bold text-success">₹{selected.net_pay.toLocaleString("en-IN")}</span>
+              <span className="fs-5 fw-bold text-success">₹{Number(selected.net_pay || 0).toLocaleString("en-IN")}</span>
             </div>
           </div>
         )}

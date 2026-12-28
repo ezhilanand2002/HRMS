@@ -13,11 +13,14 @@ export function StatusBadge({ status }) {
     available: "bg-success-subtle text-success",
     reimbursed: "bg-success-subtle text-success",
     resolved: "bg-success-subtle text-success",
+    low: "bg-secondary-subtle text-secondary",
+    normal: "bg-primary-subtle text-primary",
     open: "bg-primary-subtle text-primary",
     assigned: "bg-primary-subtle text-primary",
     reviewed: "bg-info-subtle text-info",
     interview: "bg-info-subtle text-info",
     in_progress: "bg-info-subtle text-info",
+    high: "bg-warning-subtle text-warning",
     probation: "bg-warning-subtle text-warning",
     pending: "bg-warning-subtle text-warning",
     pending_self: "bg-warning-subtle text-warning",
@@ -25,7 +28,10 @@ export function StatusBadge({ status }) {
     half_day: "bg-warning-subtle text-warning",
     draft: "bg-secondary-subtle text-secondary",
     inactive: "bg-secondary-subtle text-secondary",
+    closed: "bg-secondary-subtle text-secondary",
     cancelled: "bg-secondary-subtle text-secondary",
+    urgent: "bg-danger-subtle text-danger",
+    locked: "bg-danger-subtle text-danger",
     absent: "bg-danger-subtle text-danger",
     rejected: "bg-danger-subtle text-danger",
     terminated: "bg-danger-subtle text-danger",
@@ -66,7 +72,7 @@ export default function DataTable({
   const processed = useMemo(() => {
     let list = Array.isArray(data) ? [...data] : [];
     if (searchValue === undefined && localSearch.trim()) {
-      const q = localSearch.toLowerCase();
+      const q = localSearch.trim().toLowerCase();
       list = list.filter((row) =>
         columns.some((col) => {
           const val = col.accessor ? row[col.accessor] : "";
@@ -102,7 +108,7 @@ export default function DataTable({
     const rows = processed.map((row) =>
       exportCols
         .map((c) => {
-          const raw = row[c.accessor] ?? "";
+          const raw = c.exportValue ? c.exportValue(row) : row[c.accessor] ?? "";
           return `"${String(raw).replace(/"/g, '""')}"`;
         })
         .join(",")
@@ -115,6 +121,17 @@ export default function DataTable({
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const totalPages = Math.max(1, pagination?.pages || 1);
+  const currentPage = pagination?.page || 1;
+  const pageNumbers = useMemo(() => {
+    if (!pagination) return [];
+    const pages = [];
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, currentPage + 2);
+    for (let p = start; p <= end; p++) pages.push(p);
+    return pages;
+  }, [pagination, currentPage, totalPages]);
 
   return (
     <div className="hrms-card">
@@ -196,7 +213,7 @@ export default function DataTable({
         <div className="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2 small">
           <div className="d-flex align-items-center gap-2 text-muted">
             <span>
-              Showing page <strong>{pagination.page}</strong> of <strong>{Math.max(1, pagination.pages || 1)}</strong> ({pagination.total} total)
+              Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong> ({pagination.total} total)
             </span>
             {onPageSizeChange && (
               <select
@@ -204,6 +221,7 @@ export default function DataTable({
                 style={{ width: 80 }}
                 value={pagination.per_page}
                 onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                aria-label="Rows per page"
               >
                 {[10, 20, 50, 100].map((sz) => (
                   <option key={sz} value={sz}>
@@ -213,20 +231,30 @@ export default function DataTable({
               </select>
             )}
           </div>
-          <div className="btn-group btn-group-sm">
+          <div className="btn-group btn-group-sm" role="navigation" aria-label="Pagination">
             <button
               type="button"
               className="btn btn-outline-secondary"
               disabled={!pagination.has_prev}
-              onClick={() => onPageChange && onPageChange(pagination.page - 1)}
+              onClick={() => onPageChange && onPageChange(currentPage - 1)}
             >
               Previous
             </button>
+            {pageNumbers.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`btn ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}`}
+                onClick={() => onPageChange && onPageChange(p)}
+              >
+                {p}
+              </button>
+            ))}
             <button
               type="button"
               className="btn btn-outline-secondary"
               disabled={!pagination.has_next}
-              onClick={() => onPageChange && onPageChange(pagination.page + 1)}
+              onClick={() => onPageChange && onPageChange(currentPage + 1)}
             >
               Next
             </button>

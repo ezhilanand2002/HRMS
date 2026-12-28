@@ -1,40 +1,61 @@
-import React, { useEffect, useState } from "react";
-import { Plus, Edit3 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Edit3, Plus, Power } from "lucide-react";
 import api, { getErrorMessage } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import DataTable, { StatusBadge } from "../components/DataTable";
-import { ModalDialog } from "../components/ModalDialog";
+import { ConfirmModal, ModalDialog } from "../components/ModalDialog";
 import PageHeader from "../components/PageHeader";
 
+const PHONE_RE = /^\d{10}$/;
+
 export default function OrganizationPage() {
+  const { hasRole } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState("departments");
   const [departments, setDepartments] = useState([]);
+  const [allDepartments, setAllDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
+  const [toggleTarget, setToggleTarget] = useState(null);
 
-  const loadAll = async () => {
+  const canManageHR = hasRole("company_admin", "hr_manager");
+  const isAdmin = hasRole("company_admin");
+
+  useEffect(() => {
+    api.get("/departments?per_page=100").then((r) => setAllDepartments(r.data.items || [])).catch(() => {});
+  }, []);
+
+  const loadCurrentTab = useCallback(async () => {
     setLoading(true);
     try {
-      const [d1, d2, d3] = await Promise.all([api.get("/departments"), api.get("/designations"), api.get("/branches")]);
-      setDepartments(d1.data.items || []);
-      setDesignations(d2.data.items || []);
-      setBranches(d3.data.items || []);
+      const params = new URLSearchParams({ page, per_page: 20 });
+      if (search.trim()) params.append("search", search.trim());
+      const { data } = await api.get(`/${tab}?${params.toString()}`);
+      if (tab === "departments") setDepartments(data.items || []);
+      else if (tab === "designations") setDesignations(data.items || []);
+      else setBranches(data.items || []);
+      setPagination(data.pagination || null);
     } catch (err) {
-      showToast(getErrorMessage(err), "error");
+      const msg = getErrorMessage(err);
+      if (msg) showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [tab, page, search, showToast]);
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    loadCurrentTab();
+  }, [loadCurrentTab]);
 
   const openModal = (item = null) => {
     setEditing(item);
@@ -43,17 +64,54 @@ export default function OrganizationPage() {
     } else if (tab === "designations") {
       setForm(item ? { title: item.title, code: item.code, department_id: item.department_id || "", level: item.level || "" } : { title: "", code: "", department_id: "", level: "" });
     } else {
-      setForm(item ? { name: item.name, code: item.code, city: item.city || "", country: item.country || "", is_headquarters: item.is_headquarters } : { name: "", code: "", city: "", country: "", is_headquarters: false });
+      setForm(
+        item
+          ? { name: item.name, code: item.code, city: item.city || "", country: item.country || "India", phone: item.phone || "", is_headquarters: item.is_headquarters }
+          : { name: "", code: "", city: "", country: "India", phone: "", is_headquarters: false }
+      );
     }
     setShowModal(true);
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const payload = { ...form };
+    if (tab === "departments") {
+      payload.name = (payload.name || "").trim();
+      payload.code = (payload.code || "").trim().toUpperCase();
+      payload.description = (payload.description || "").trim();
+      if (payload.name.length < 2 || payload.code.length < 2) {
+        showToast("Department name and code must be at least 2 non-space characters.", "error");
+        return;
+      }
+    } else if (tab === "designations") {
+      payload.title = (payload.title || "").trim();
+      payload.code = (payload.code || "").trim().toUpperCase();
+      payload.level = (payload.level || "").trim();
+      if (payload.title.length < 2 || payload.code.length < 2) {
+        showToast("Designation title and code must be at least 2 non-space characters.", "error");
+        return;
+      }
+      if (payload.department_id === "") payload.department_id = null;
+    } else {
+      payload.name = (payload.name || "").trim();
+      payload.code = (payload.code || "").trim().toUpperCase();
+      payload.city = (payload.city || "").trim();
+      payload.country = (payload.country || "").trim();
+      payload.phone = (payload.phone || "").trim();
+      if (payload.name.length < 2 || payload.code.length < 2) {
+        showToast("Branch name and code must be at least 2 non-space characters.", "error");
+        return;
+      }
+      if (payload.phone && !PHONE_RE.test(payload.phone)) {
+        showToast("Branch phone number must be exactly 10 digits.", "error");
+        return;
+      }
+    }
+
+    setBusy(true);
     try {
       const endpoint = `/${tab}`;
-      const payload = { ...form };
-      if (tab === "designations" && payload.department_id === "") payload.department_id = null;
       if (editing) {
         await api.put(`${endpoint}/${editing.id}`, payload);
         showToast("Updated successfully.");
@@ -62,11 +120,59 @@ export default function OrganizationPage() {
         showToast("Created successfully.");
       }
       setShowModal(false);
-      loadAll();
+      loadCurrentTab();
+      if (tab === "departments") {
+        api.get("/departments?per_page=100").then((r) => setAllDepartments(r.data.items || [])).catch(() => {});
+      }
     } catch (err) {
       showToast(getErrorMessage(err), "error");
+    } finally {
+      setBusy(false);
     }
   };
+
+  const confirmToggleStatus = async () => {
+    if (!toggleTarget) return;
+    setBusy(true);
+    try {
+      if (toggleTarget.is_active) {
+        await api.delete(`/${tab}/${toggleTarget.id}`);
+        showToast("Deactivated successfully.");
+      } else {
+        await api.put(`/${tab}/${toggleTarget.id}`, { is_active: true });
+        showToast("Reactivated successfully.");
+      }
+      setToggleTarget(null);
+      loadCurrentTab();
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canModifyTab = tab === "branches" ? isAdmin : canManageHR;
+
+  const renderActions = (r) => (
+    <div className="btn-group btn-group-sm">
+      {canModifyTab && (
+        <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => openModal(r)} title="Edit">
+          <Edit3 size={14} />
+        </button>
+      )}
+      {isAdmin && (
+        <button
+          type="button"
+          className={`btn btn-outline-${r.is_active !== false ? "danger" : "success"}`}
+          disabled={busy}
+          onClick={() => setToggleTarget(r)}
+          title={r.is_active !== false ? "Deactivate" : "Reactivate"}
+        >
+          <Power size={14} />
+        </button>
+      )}
+    </div>
+  );
 
   const columnsMap = {
     departments: [
@@ -74,7 +180,7 @@ export default function OrganizationPage() {
       { header: "Department Name", accessor: "name" },
       { header: "Active Staff", accessor: "employee_count" },
       { header: "Status", accessor: "is_active", render: (r) => <StatusBadge status={r.is_active ? "active" : "inactive"} /> },
-      { header: "Actions", align: "right", sortable: false, render: (r) => <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => openModal(r)}><Edit3 size={14} /></button> },
+      ...(canManageHR || isAdmin ? [{ header: "Actions", align: "right", sortable: false, render: renderActions }] : []),
     ],
     designations: [
       { header: "Code", accessor: "code", render: (r) => <span className="fw-semibold text-brand">{r.code}</span> },
@@ -82,15 +188,17 @@ export default function OrganizationPage() {
       { header: "Department", accessor: "department_name" },
       { header: "Level", accessor: "level" },
       { header: "Status", accessor: "is_active", render: (r) => <StatusBadge status={r.is_active ? "active" : "inactive"} /> },
-      { header: "Actions", align: "right", sortable: false, render: (r) => <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => openModal(r)}><Edit3 size={14} /></button> },
+      ...(canManageHR || isAdmin ? [{ header: "Actions", align: "right", sortable: false, render: renderActions }] : []),
     ],
     branches: [
       { header: "Code", accessor: "code", render: (r) => <span className="fw-semibold text-brand">{r.code}</span> },
       { header: "Branch Name", accessor: "name" },
       { header: "City", accessor: "city" },
       { header: "Country", accessor: "country" },
+      { header: "Phone", accessor: "phone", render: (r) => r.phone || "—" },
       { header: "HQ", accessor: "is_headquarters", render: (r) => (r.is_headquarters ? "Yes" : "No") },
-      { header: "Actions", align: "right", sortable: false, render: (r) => <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => openModal(r)}><Edit3 size={14} /></button> },
+      { header: "Status", accessor: "is_active", render: (r) => <StatusBadge status={r.is_active !== false ? "active" : "inactive"} /> },
+      ...(isAdmin ? [{ header: "Actions", align: "right", sortable: false, render: renderActions }] : []),
     ],
   };
 
@@ -103,23 +211,52 @@ export default function OrganizationPage() {
         title="Organization Structure"
         subtitle="Configure departments, job designations, and company branch offices."
         actions={
-          <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1 px-3" onClick={() => openModal(null)}>
-            <Plus size={16} /> Add {tab.slice(0, -1)}
-          </button>
+          canModifyTab && (
+            <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => openModal(null)}>
+              <Plus size={16} /> Add {tab.slice(0, -1)}
+            </button>
+          )
         }
       />
 
-      <ul className="nav nav-pills gap-2">
-        {["departments", "designations", "branches"].map((t) => (
-          <li className="nav-item" key={t}>
-            <button type="button" className={`nav-link btn-sm text-capitalize ${tab === t ? "active" : ""}`} onClick={() => setTab(t)}>
-              {t}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <ul className="nav nav-pills gap-2">
+          {["departments", "designations", "branches"].map((t) => (
+            <li className="nav-item" key={t}>
+              <button
+                type="button"
+                className={`nav-link btn-sm text-capitalize ${tab === t ? "active" : ""}`}
+                onClick={() => {
+                  setTab(t);
+                  setPage(1);
+                }}
+              >
+                {t}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <input
+          type="search"
+          className="form-control form-control-sm"
+          style={{ maxWidth: 260 }}
+          placeholder={`Search ${tab}...`}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
 
-      <DataTable columns={columnsMap[tab]} data={activeData} loading={loading} exportFilename={`${tab}.csv`} />
+      <DataTable
+        columns={columnsMap[tab]}
+        data={activeData}
+        loading={loading}
+        pagination={pagination}
+        onPageChange={setPage}
+        exportFilename={`${tab}.csv`}
+      />
 
       <ModalDialog show={showModal} title={`${editing ? "Edit" : "Create"} ${tab.slice(0, -1)}`} size="md" onClose={() => setShowModal(false)}>
         <form onSubmit={handleSave} className="d-flex flex-column gap-3">
@@ -138,7 +275,7 @@ export default function OrganizationPage() {
                 <label className="form-label small fw-semibold">Department</label>
                 <select className="form-select form-select-sm" value={form.department_id || ""} onChange={(e) => setForm({ ...form, department_id: e.target.value })}>
                   <option value="">Any Department</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  {allDepartments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
               <div><label className="form-label small fw-semibold">Level</label><input className="form-control form-control-sm" value={form.level || ""} onChange={(e) => setForm({ ...form, level: e.target.value })} placeholder="e.g., Senior, Manager" /></div>
@@ -152,6 +289,10 @@ export default function OrganizationPage() {
                 <div className="col-6"><label className="form-label small fw-semibold">City</label><input className="form-control form-control-sm" value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
                 <div className="col-6"><label className="form-label small fw-semibold">Country</label><input className="form-control form-control-sm" value={form.country || ""} onChange={(e) => setForm({ ...form, country: e.target.value })} /></div>
               </div>
+              <div>
+                <label className="form-label small fw-semibold">Phone (10 digits)</label>
+                <input className="form-control form-control-sm" maxLength={10} placeholder="8041238900" value={form.phone || ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
               <div className="form-check">
                 <input className="form-check-input" type="checkbox" id="hqCheck" checked={Boolean(form.is_headquarters)} onChange={(e) => setForm({ ...form, is_headquarters: e.target.checked })} />
                 <label className="form-check-label small" htmlFor="hqCheck">Headquarters</label>
@@ -160,10 +301,21 @@ export default function OrganizationPage() {
           )}
           <div className="d-flex justify-content-end gap-2">
             <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowModal(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary btn-sm">Save</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
           </div>
         </form>
       </ModalDialog>
+
+      <ConfirmModal
+        show={Boolean(toggleTarget)}
+        title={`${toggleTarget?.is_active !== false ? "Deactivate" : "Reactivate"} ${tab.slice(0, -1)}`}
+        message={`Are you sure you want to ${toggleTarget?.is_active !== false ? "deactivate" : "reactivate"} "${toggleTarget?.name || toggleTarget?.title}"?`}
+        confirmText={toggleTarget?.is_active !== false ? "Deactivate" : "Reactivate"}
+        variant={toggleTarget?.is_active !== false ? "danger" : "success"}
+        loading={busy}
+        onCancel={() => setToggleTarget(null)}
+        onConfirm={confirmToggleStatus}
+      />
     </div>
   );
 }
