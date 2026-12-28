@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "../pages/LoginPage";
+import LandingPage, { DEMO_CONTACT_EMAIL } from "../pages/LandingPage";
 import DataTable from "../components/DataTable";
 import { ModalDialog } from "../components/ModalDialog";
 import DashboardPage from "../pages/DashboardPage";
@@ -223,5 +224,30 @@ describe("Admin Frontend Components & Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("PR-2026-11")).toBeInTheDocument();
     });
+  });
+
+  it("renders LandingPage sections, interactive demo preview, role switcher, FAQ, and mailto CTA", () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
+      user: null,
+      theme: "light",
+      toggleTheme: vi.fn(),
+      hasRole: () => false,
+    });
+
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("HIRE-TO-RETIRE")).toBeInTheDocument();
+    const demoLink = screen.getByRole("link", { name: /Book a Demo/i });
+    expect(demoLink).toHaveAttribute("href", expect.stringContaining(`mailto:${DEMO_CONTACT_EMAIL}`));
+
+    fireEvent.click(screen.getByRole("button", { name: /INR Payroll & Payslips/i }));
+    expect(screen.getByText("PR-2026-11")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Payroll \/ Finance/i }));
+    expect(screen.getByRole("link", { name: /Sign In as Payroll \/ Finance/i })).toHaveAttribute("href", "/login");
   });
 });
