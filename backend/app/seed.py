@@ -123,7 +123,7 @@ def seed_database():
         legal_name="QoroLabs Technologies Pvt. Ltd.",
         slug="qorolabs",
         email="hr@qorolabs.com",
-        phone="+91 80 4123 8900",
+        phone="8041238900",
         website="https://qorolabs.com",
         address="420 Outer Ring Road, Bellandur",
         city="Bengaluru",
@@ -185,7 +185,7 @@ def seed_database():
             first_name=first,
             last_name=last,
             email=email,
-            phone="+91-98450-10100",
+            phone="9845010100",
             date_of_birth=date(1992, today.month, min(28, max(1, (today.day + dob_offset_days) % 28 + 1))),
             gender="Other",
             department_id=dept.id,
@@ -424,7 +424,7 @@ def seed_database():
     db.session.add(job)
     db.session.flush()
 
-    cand = Candidate(company_id=company.id, job_id=job.id, full_name="Siddharth Menon", email="siddharth.menon@example.com", phone="+91-98450-22199", current_company="CloudScale India", experience_years=Decimal("4.5"), stage="interview", rating=4)
+    cand = Candidate(company_id=company.id, job_id=job.id, full_name="Siddharth Menon", email="siddharth.menon@example.com", phone="9845022199", current_company="CloudScale India", experience_years=Decimal("4.5"), stage="interview", rating=4)
     db.session.add(cand)
     db.session.flush()
     db.session.add(Interview(company_id=company.id, candidate_id=cand.id, job_id=job.id, interviewer_id=e_mgr.id, scheduled_at=datetime.now() + timedelta(days=2), round_name="System Design", mode="video", location_or_link="https://meet.qorolabs.com/eng-101"))
@@ -460,7 +460,7 @@ def seed_database():
     db.session.add(acme_user)
     db.session.flush()
     db.session.add(UserRole(user_id=acme_user.id, role_id=roles_map["company_admin"].id))
-    db.session.add(Employee(company_id=acme.id, user_id=acme_user.id, employee_code="ACME-001", first_name="Meera", last_name="Joshi", email="acme@acmelabs.com", department_id=acme_dept.id, joining_date=today - timedelta(days=100), employment_status="active"))
+    db.session.add(Employee(company_id=acme.id, user_id=acme_user.id, employee_code="ACME-001", first_name="Meera", last_name="Joshi", email="acme@acmelabs.com", phone="9845010199", department_id=acme_dept.id, joining_date=today - timedelta(days=100), employment_status="active"))
 
     db.session.commit()
     return {"seeded": True, "message": "QoroLabs HRMS database seeded successfully."}

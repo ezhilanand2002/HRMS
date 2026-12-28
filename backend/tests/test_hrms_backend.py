@@ -383,3 +383,95 @@ def test_refresh_token_revocation_and_user_management(client, app):
     react = client.put(f"/api/users/{sneha_uid}", headers=auth_headers(admin_tok), json={"is_active": True})
     assert react.status_code == 200
 
+
+def test_validation_phone_search_avatar_holidays_and_pagination(client):
+    hr_tok = login_as(client, "hr@qorolabs.com", "HrManager@123")
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+
+    # Whitespace-only required fields rejected (#12)
+    ws_emp = client.post(
+        "/api/employees",
+        headers=auth_headers(hr_tok),
+        json={"first_name": "   ", "last_name": "   ", "email": "ws@qorolabs.com", "joining_date": "2026-03-01"},
+    )
+    assert ws_emp.status_code == 400
+    assert client.post("/api/departments", headers=auth_headers(hr_tok), json={"name": "  ", "code": "  "}).status_code == 400
+
+    # Invalid phone numbers rejected (#13)
+    for bad_phone in ("12345", "12345678901", "98765abcde", "+919845010100", "   "):
+        r = client.post(
+            "/api/employees",
+            headers=auth_headers(hr_tok),
+            json={
+                "first_name": "Kiran",
+                "last_name": "Bhat",
+                "email": "kiran.bhat@qorolabs.com",
+                "phone": bad_phone,
+                "joining_date": "2026-03-01",
+            },
+        )
+        assert r.status_code == 400
+
+    # Valid 10-digit phone & full-name mixed-case search (#11, #13)
+    ok_emp = client.post(
+        "/api/employees",
+        headers=auth_headers(hr_tok),
+        json={
+            "first_name": "  Kiran ",
+            "last_name": " Bhat ",
+            "email": "kiran.bhat@qorolabs.com",
+            "phone": "9876543210",
+            "joining_date": "2026-03-01",
+        },
+    )
+    assert ok_emp.status_code == 201
+    kiran = ok_emp.get_json()["employee"]
+    assert kiran["first_name"] == "Kiran"
+    assert kiran["phone"] == "9876543210"
+
+    srch = client.get("/api/employees?search=kiran%20bhat", headers=auth_headers(hr_tok))
+    assert srch.status_code == 200
+    assert any(e["id"] == kiran["id"] for e in srch.get_json()["items"])
+
+    # Standardized pagination metadata (#34)
+    depts_page = client.get("/api/departments?page=1&per_page=2", headers=auth_headers(hr_tok))
+    assert depts_page.status_code == 200
+    pg = depts_page.get_json()["pagination"]
+    assert {"page", "per_page", "total", "pages", "has_next", "has_prev"} <= set(pg.keys())
+    assert len(depts_page.get_json()["items"]) == 2
+
+    # Self profile edit: permitted succeeds, restricted rejected, avatar upload/get/delete (#20)
+    me_emp = client.get("/api/auth/me", headers=auth_headers(emp_tok)).get_json()["employee"]
+    assert client.put(
+        f"/api/employees/{me_emp['id']}",
+        headers=auth_headers(emp_tok),
+        json={"roles": ["company_admin"]},
+    ).status_code == 403
+    assert client.put(
+        f"/api/employees/{me_emp['id']}",
+        headers=auth_headers(emp_tok),
+        json={"phone": "9988776655", "city": " Pune "},
+    ).status_code == 200
+
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    up_av = client.post(
+        f"/api/employees/{me_emp['id']}/avatar",
+        headers=auth_headers(emp_tok),
+        data={"file": (io.BytesIO(png_bytes), "avatar.png")},
+        content_type="multipart/form-data",
+    )
+    assert up_av.status_code == 200
+    assert "/avatar" in up_av.get_json()["employee"]["avatar_url"]
+    assert client.get(f"/api/employees/{me_emp['id']}/avatar", headers=auth_headers(emp_tok)).status_code == 200
+    assert client.delete(f"/api/employees/{me_emp['id']}/avatar", headers=auth_headers(emp_tok)).status_code == 200
+
+    # Holiday duplicate 409 & PUT update + employee read visibility (#26, #32)
+    h1 = client.post("/api/settings/holidays", headers=auth_headers(hr_tok), json={"name": "Pongal", "holiday_date": "2026-01-14"})
+    assert h1.status_code == 201
+    hid = h1.get_json()["holiday"]["id"]
+    assert client.post("/api/settings/holidays", headers=auth_headers(hr_tok), json={"name": "Pongal", "holiday_date": "2026-01-14"}).status_code == 409
+    assert client.put(f"/api/settings/holidays/{hid}", headers=auth_headers(hr_tok), json={"name": "Makar Sankranti"}).status_code == 200
+    emp_hols = client.get("/api/settings/holidays?year=2026", headers=auth_headers(emp_tok)).get_json()["items"]
+    assert any(h["name"] == "Makar Sankranti" for h in emp_hols)
+
+

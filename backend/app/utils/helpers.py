@@ -1,13 +1,89 @@
-"""Shared utility helpers: pagination, date parsing, audit logs, notifications, secure uploads."""
+"""Shared utility helpers: pagination, validation, IST timezone, date parsing, audit logs, notifications, secure uploads."""
 import os
+import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from flask import current_app, request
 from werkzeug.utils import secure_filename
 from app.extensions import db
 from app.models.auth import AuditLog
 from app.models.operations import Notification
+
+PHONE_REGEX = re.compile(r"^\d{10}$")
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+
+
+def company_tz(company=None) -> ZoneInfo:
+    tz_name = (getattr(company, "timezone", None) or DEFAULT_TIMEZONE).strip() or DEFAULT_TIMEZONE
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        return ZoneInfo(DEFAULT_TIMEZONE)
+
+
+def company_now(company=None) -> datetime:
+    """Return current naive datetime in the company's local timezone (defaults to IST Asia/Kolkata)."""
+    return datetime.now(timezone.utc).astimezone(company_tz(company)).replace(tzinfo=None)
+
+
+def company_today(company=None) -> date:
+    """Return today's date in the company's local timezone (defaults to IST Asia/Kolkata)."""
+    return company_now(company).date()
+
+
+def escape_like(value: str) -> str:
+    """Escape SQL LIKE wildcard characters (% and _) safely."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def is_valid_phone(value: str | None) -> bool:
+    return bool(value and PHONE_REGEX.match(str(value)))
+
+
+def validate_optional_phone(value, label: str = "Phone number") -> str | None:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    if not cleaned:
+        return None
+    if not PHONE_REGEX.match(cleaned):
+        raise ValueError(f"{label} must be exactly 10 digits (numbers 0-9 only).")
+    return cleaned
+
+
+def validate_required_phone(value, label: str = "Phone number") -> str:
+    cleaned = str(value or "").strip()
+    if not cleaned:
+        raise ValueError(f"{label} is required and cannot be blank or spaces only.")
+    if not PHONE_REGEX.match(cleaned):
+        raise ValueError(f"{label} must be exactly 10 digits (numbers 0-9 only).")
+    return cleaned
+
+
+def clean_required_str(value, label: str, min_len: int = 1, max_len: int | None = None) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{label} is required.")
+    cleaned = value.strip()
+    if len(cleaned) < min_len:
+        if min_len <= 1:
+            raise ValueError(f"{label} is required and cannot be blank or spaces only.")
+        raise ValueError(f"{label} must be at least {min_len} non-space characters.")
+    if max_len is not None and len(cleaned) > max_len:
+        raise ValueError(f"{label} cannot exceed {max_len} characters.")
+    return cleaned
+
+
+def clean_optional_str(value, max_len: int | None = None) -> str | None:
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    if not cleaned:
+        return None
+    if max_len is not None and len(cleaned) > max_len:
+        raise ValueError(f"Value cannot exceed {max_len} characters.")
+    return cleaned
 
 
 def parse_date(value: str | date | None) -> date | None:
@@ -16,22 +92,42 @@ def parse_date(value: str | date | None) -> date | None:
     if isinstance(value, date) and not isinstance(value, datetime):
         return value
     try:
-        return date.fromisoformat(str(value)[:10])
+        return date.fromisoformat(str(value).strip()[:10])
     except ValueError:
         return None
 
 
-def parse_datetime(value: str | datetime | None) -> datetime | None:
+def parse_datetime(value: str | datetime | None, company=None) -> datetime | None:
+    """Parse ISO datetime string into naive company-local datetime (converting tz-aware offsets to company TZ)."""
     if value is None or value == "":
         return None
+    tz = company_tz(company)
     if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            return value.astimezone(tz).replace(tzinfo=None)
         return value
     try:
-        cleaned = str(value).replace("Z", "+00:00")
+        cleaned = str(value).strip().replace("Z", "+00:00")
         dt = datetime.fromisoformat(cleaned)
-        return dt.replace(tzinfo=None)
+        if dt.tzinfo is not None:
+            return dt.astimezone(tz).replace(tzinfo=None)
+        return dt
     except ValueError:
         return None
+
+
+def empty_pagination(page: int = 1, per_page: int = 20) -> dict:
+    return {
+        "items": [],
+        "pagination": {
+            "page": page,
+            "per_page": per_page,
+            "total": 0,
+            "pages": 0,
+            "has_next": False,
+            "has_prev": False,
+        },
+    }
 
 
 def paginate_query(query, serializer=None, default_per_page: int = 20, max_per_page: int = 200):
@@ -135,7 +231,6 @@ def save_uploaded_file(file_storage, company_id: int, subfolder: str) -> tuple[s
     upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
     target_dir = (upload_root / f"company_{company_id}" / secure_filename(subfolder)).resolve()
 
-    # Prevent path traversal outside UPLOAD_FOLDER
     if upload_root not in target_dir.parents and target_dir != upload_root:
         raise ValueError("Invalid upload path.")
 
