@@ -2,10 +2,10 @@
 from decimal import Decimal
 from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request, send_file
+from sqlalchemy.orm import joinedload
 from app.extensions import db
 from app.middleware.auth import (
     HR_AND_ADMIN,
-    PAYROLL_ROLES,
     ROLE_COMPANY_ADMIN,
     ROLE_HR_MANAGER,
     ROLE_PAYROLL_FINANCE,
@@ -16,7 +16,7 @@ from app.middleware.auth import (
     require_roles,
     tenant_query,
 )
-from app.models.auth import User
+from app.models.auth import Company, User
 from app.models.base import utcnow
 from app.models.employee import Employee
 from app.models.operations import (
@@ -34,12 +34,17 @@ from app.models.operations import (
     RecruitmentJob,
 )
 from app.utils.helpers import (
+    clean_optional_str,
+    clean_required_str,
     create_notification,
+    empty_pagination,
+    escape_like,
     paginate_query,
     parse_date,
     parse_datetime,
     record_audit_log,
     save_uploaded_file,
+    validate_optional_phone,
 )
 
 notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/notifications")
@@ -94,39 +99,43 @@ def mark_all_notifications_read():
 @notifications_bp.get("/announcements")
 @require_auth
 def list_announcements():
-    items = (
+    query = (
         tenant_query(Announcement)
         .filter_by(is_active=True)
         .order_by(Announcement.published_at.desc())
-        .all()
     )
-    return jsonify({"items": [a.to_dict() for a in items]}), 200
+    return jsonify(paginate_query(query, default_per_page=25)), 200
 
 
 @notifications_bp.post("/announcements")
 @require_roles(*HR_AND_ADMIN)
 def create_announcement():
     user = get_current_user()
+    company = db.session.get(Company, user.company_id)
     data = request.get_json(silent=True) or {}
-    title = (data.get("title") or "").strip()
-    content = (data.get("content") or "").strip()
-    if not title or not content:
-        return jsonify({"error": "Title and content are required."}), 400
+    try:
+        title = clean_required_str(data.get("title"), "Title", min_len=2, max_len=200)
+        content = clean_required_str(data.get("content"), "Content", min_len=2, max_len=3000)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+
+    priority = (data.get("priority") or "normal").strip().lower()
+    if priority not in ("low", "normal", "high", "urgent"):
+        priority = "normal"
 
     ann = Announcement(
         company_id=user.company_id,
         title=title,
         content=content,
-        priority=data.get("priority", "normal"),
-        target_department_id=data.get("target_department_id"),
+        priority=priority,
+        target_department_id=data.get("target_department_id") or None,
         published_by=user.id,
-        expires_at=parse_datetime(data.get("expires_at")),
+        expires_at=parse_datetime(data.get("expires_at"), company),
         is_active=True,
     )
     db.session.add(ann)
     db.session.flush()
 
-    # Notify active company users
     users = User.query.filter_by(company_id=user.company_id, is_active=True).all()
     for u in users:
         create_notification(
@@ -159,9 +168,26 @@ def delete_announcement(ann_id: int):
 @require_roles(*HR_AND_ADMIN, "manager")
 def list_jobs():
     status = (request.args.get("status") or "").strip()
-    query = tenant_query(RecruitmentJob).order_by(RecruitmentJob.created_at.desc())
+    search = (request.args.get("search") or "").strip()
+    query = (
+        tenant_query(RecruitmentJob)
+        .options(
+            joinedload(RecruitmentJob.department),
+            joinedload(RecruitmentJob.designation),
+            joinedload(RecruitmentJob.branch),
+        )
+        .order_by(RecruitmentJob.created_at.desc())
+    )
     if status:
         query = query.filter_by(status=status)
+    if search:
+        like = f"%{escape_like(search)}%"
+        query = query.filter(
+            db.or_(
+                RecruitmentJob.title.ilike(like, escape="\\"),
+                RecruitmentJob.salary_range.ilike(like, escape="\\"),
+            )
+        )
     return jsonify(paginate_query(query)), 200
 
 
@@ -170,23 +196,25 @@ def list_jobs():
 def create_job():
     user = get_current_user()
     data = request.get_json(silent=True) or {}
-    if not data.get("title"):
-        return jsonify({"error": "Job title is required."}), 400
+    try:
+        title = clean_required_str(data.get("title"), "Job title", min_len=2, max_len=150)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
 
     job = RecruitmentJob(
         company_id=user.company_id,
-        title=data["title"].strip(),
-        department_id=data.get("department_id"),
-        designation_id=data.get("designation_id"),
-        branch_id=data.get("branch_id"),
-        openings_count=int(data.get("openings_count", 1)),
-        employment_type=data.get("employment_type", "full_time"),
-        experience_min=int(data.get("experience_min", 0)),
-        experience_max=int(data.get("experience_max", 5)),
-        salary_range=data.get("salary_range"),
-        description=data.get("description"),
-        requirements=data.get("requirements"),
-        status=data.get("status", "open"),
+        title=title,
+        department_id=data.get("department_id") or None,
+        designation_id=data.get("designation_id") or None,
+        branch_id=data.get("branch_id") or None,
+        openings_count=max(1, int(data.get("openings_count", 1))),
+        employment_type=(data.get("employment_type") or "full_time").strip(),
+        experience_min=max(0, int(data.get("experience_min", 0))),
+        experience_max=max(0, int(data.get("experience_max", 5))),
+        salary_range=clean_optional_str(data.get("salary_range"), max_len=100),
+        description=clean_optional_str(data.get("description"), max_len=5000),
+        requirements=clean_optional_str(data.get("requirements"), max_len=5000),
+        status=(data.get("status") or "open").strip(),
         posted_by=user.id,
         closes_at=parse_date(data.get("closes_at")),
     )
@@ -200,8 +228,12 @@ def create_job():
 def update_job(job_id: int):
     job = get_tenant_record(RecruitmentJob, job_id, "Job Opening")
     data = request.get_json(silent=True) or {}
+    if "title" in data:
+        try:
+            job.title = clean_required_str(data["title"], "Job title", min_len=2, max_len=150)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
     for field in (
-        "title",
         "department_id",
         "designation_id",
         "branch_id",
@@ -215,7 +247,8 @@ def update_job(job_id: int):
         "status",
     ):
         if field in data:
-            setattr(job, field, data[field])
+            val = clean_optional_str(data[field]) if isinstance(data[field], str) else data[field]
+            setattr(job, field, val)
     if "closes_at" in data:
         job.closes_at = parse_date(data["closes_at"])
     db.session.commit()
@@ -228,14 +261,20 @@ def list_candidates():
     job_id = request.args.get("job_id", type=int)
     stage = (request.args.get("stage") or "").strip()
     search = (request.args.get("search") or "").strip()
-    query = tenant_query(Candidate).order_by(Candidate.created_at.desc())
+    query = tenant_query(Candidate).options(joinedload(Candidate.job)).order_by(Candidate.created_at.desc())
     if job_id:
         query = query.filter_by(job_id=job_id)
     if stage:
         query = query.filter_by(stage=stage)
     if search:
-        like = f"%{search}%"
-        query = query.filter(db.or_(Candidate.full_name.ilike(like), Candidate.email.ilike(like)))
+        like = f"%{escape_like(search)}%"
+        query = query.filter(
+            db.or_(
+                Candidate.full_name.ilike(like, escape="\\"),
+                Candidate.email.ilike(like, escape="\\"),
+                Candidate.phone.ilike(like, escape="\\"),
+            )
+        )
     return jsonify(paginate_query(query)), 200
 
 
@@ -251,12 +290,26 @@ def create_candidate():
         resume_file = None
 
     job_id = data.get("job_id")
-    full_name = (data.get("full_name") or "").strip()
-    email = (data.get("email") or "").strip()
-    if not job_id or not full_name or not email:
-        return jsonify({"error": "job_id, full_name, and email are required."}), 400
+    try:
+        full_name = clean_required_str(data.get("full_name"), "Candidate full name", min_len=2, max_len=150)
+        email = clean_required_str(data.get("email"), "Candidate email", min_len=3, max_len=150).lower()
+        phone = validate_optional_phone(data.get("phone"), "Candidate phone")
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+
+    if not job_id:
+        return jsonify({"error": "job_id is required."}), 400
 
     get_tenant_record(RecruitmentJob, int(job_id), "Job Opening")
+
+    # Prevent duplicate candidate application for the same job (#32)
+    dup = Candidate.query.filter(
+        Candidate.company_id == user.company_id,
+        Candidate.job_id == int(job_id),
+        db.func.lower(Candidate.email) == email,
+    ).first()
+    if dup:
+        return jsonify({"error": "This candidate has already applied for the selected job opening."}), 409
 
     resume_name = None
     resume_path = None
@@ -271,15 +324,15 @@ def create_candidate():
         job_id=int(job_id),
         full_name=full_name,
         email=email,
-        phone=data.get("phone"),
-        source=data.get("source", "Career Portal"),
-        current_company=data.get("current_company"),
+        phone=phone,
+        source=clean_optional_str(data.get("source")) or "Career Portal",
+        current_company=clean_optional_str(data.get("current_company"), max_len=150),
         experience_years=Decimal(str(data.get("experience_years") or 0)),
         resume_file_name=resume_name,
         resume_file_path=resume_path,
-        stage=data.get("stage", "applied"),
+        stage=(data.get("stage") or "applied").strip(),
         rating=int(data["rating"]) if data.get("rating") else None,
-        notes=data.get("notes"),
+        notes=clean_optional_str(data.get("notes"), max_len=1000),
     )
     db.session.add(cand)
     db.session.commit()
@@ -291,9 +344,15 @@ def create_candidate():
 def update_candidate(cand_id: int):
     cand = get_tenant_record(Candidate, cand_id, "Candidate")
     data = request.get_json(silent=True) or {}
-    for field in ("stage", "rating", "notes", "phone", "current_company"):
+    if "phone" in data:
+        try:
+            cand.phone = validate_optional_phone(data["phone"], "Candidate phone")
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
+    for field in ("stage", "rating", "notes", "current_company"):
         if field in data:
-            setattr(cand, field, data[field])
+            val = clean_optional_str(data[field]) if isinstance(data[field], str) else data[field]
+            setattr(cand, field, val)
     db.session.commit()
     return jsonify({"candidate": cand.to_dict()}), 200
 
@@ -315,9 +374,16 @@ def download_candidate_resume(cand_id: int):
 @require_roles(*HR_AND_ADMIN, "manager")
 def list_interviews():
     cand_id = request.args.get("candidate_id", type=int)
-    query = tenant_query(Interview).order_by(Interview.scheduled_at.desc())
+    job_id = request.args.get("job_id", type=int)
+    query = (
+        tenant_query(Interview)
+        .options(joinedload(Interview.candidate), joinedload(Interview.interviewer))
+        .order_by(Interview.scheduled_at.desc())
+    )
     if cand_id:
         query = query.filter_by(candidate_id=cand_id)
+    if job_id:
+        query = query.filter_by(job_id=job_id)
     return jsonify(paginate_query(query)), 200
 
 
@@ -325,9 +391,10 @@ def list_interviews():
 @require_roles(*HR_AND_ADMIN)
 def schedule_interview():
     user = get_current_user()
+    company = db.session.get(Company, user.company_id)
     data = request.get_json(silent=True) or {}
     cand_id = data.get("candidate_id")
-    sched_at = parse_datetime(data.get("scheduled_at"))
+    sched_at = parse_datetime(data.get("scheduled_at"), company)
     if not cand_id or not sched_at:
         return jsonify({"error": "candidate_id and valid scheduled_at are required."}), 400
 
@@ -336,12 +403,12 @@ def schedule_interview():
         company_id=user.company_id,
         candidate_id=cand.id,
         job_id=cand.job_id,
-        interviewer_id=data.get("interviewer_id"),
+        interviewer_id=data.get("interviewer_id") or None,
         scheduled_at=sched_at,
         duration_minutes=int(data.get("duration_minutes", 45)),
-        mode=data.get("mode", "video"),
-        location_or_link=data.get("location_or_link"),
-        round_name=data.get("round_name", "Technical Round"),
+        mode=(data.get("mode") or "video").strip(),
+        location_or_link=clean_optional_str(data.get("location_or_link"), max_len=300),
+        round_name=clean_optional_str(data.get("round_name"), max_len=100) or "Technical Round",
         status="scheduled",
     )
     if cand.stage in ("applied", "screening"):
@@ -358,7 +425,8 @@ def update_interview(interview_id: int):
     data = request.get_json(silent=True) or {}
     for field in ("status", "feedback", "rating", "recommendation", "location_or_link", "round_name"):
         if field in data:
-            setattr(interview, field, data[field])
+            val = clean_optional_str(data[field]) if isinstance(data[field], str) else data[field]
+            setattr(interview, field, val)
     db.session.commit()
     return jsonify({"interview": interview.to_dict()}), 200
 
@@ -371,15 +439,15 @@ def update_interview(interview_id: int):
 def list_onboarding_checklists():
     user = get_current_user()
     emp_id = request.args.get("employee_id", type=int)
-    query = tenant_query(OnboardingChecklist)
+    query = tenant_query(OnboardingChecklist).options(joinedload(OnboardingChecklist.employee))
     if not user.has_any_role(*HR_AND_ADMIN):
         if not user.employee:
-            return jsonify({"items": []}), 200
+            return jsonify(empty_pagination()), 200
         query = query.filter_by(employee_id=user.employee.id)
     elif emp_id:
         query = query.filter_by(employee_id=emp_id)
     query = query.order_by(OnboardingChecklist.due_date.asc(), OnboardingChecklist.id.asc())
-    return jsonify({"items": [t.to_dict() for t in query.all()]}), 200
+    return jsonify(paginate_query(query, default_per_page=25)), 200
 
 
 @onboarding_bp.post("/checklists")
@@ -388,21 +456,24 @@ def create_onboarding_task():
     user = get_current_user()
     data = request.get_json(silent=True) or {}
     emp_id = data.get("employee_id")
-    title = (data.get("task_title") or "").strip()
-    if not emp_id or not title:
-        return jsonify({"error": "employee_id and task_title are required."}), 400
+    try:
+        title = clean_required_str(data.get("task_title"), "Task title", min_len=2, max_len=200)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+    if not emp_id:
+        return jsonify({"error": "employee_id is required."}), 400
     get_tenant_record(Employee, int(emp_id), "Employee")
 
     task = OnboardingChecklist(
         company_id=user.company_id,
         employee_id=int(emp_id),
         task_title=title,
-        category=data.get("category", "documentation"),
-        description=data.get("description"),
-        assigned_to_user_id=data.get("assigned_to_user_id"),
+        category=(data.get("category") or "documentation").strip(),
+        description=clean_optional_str(data.get("description"), max_len=400),
+        assigned_to_user_id=data.get("assigned_to_user_id") or None,
         due_date=parse_date(data.get("due_date")),
-        status=data.get("status", "pending"),
-        notes=data.get("notes"),
+        status=(data.get("status") or "pending").strip(),
+        notes=clean_optional_str(data.get("notes"), max_len=300),
     )
     db.session.add(task)
     db.session.commit()
@@ -414,13 +485,21 @@ def create_onboarding_task():
 def update_onboarding_task(task_id: int):
     user = get_current_user()
     task = get_tenant_record(OnboardingChecklist, task_id, "Onboarding Task")
-    if not user.has_any_role(*HR_AND_ADMIN) and (not user.employee or user.employee.id != task.employee_id):
+    is_hr = user.has_any_role(*HR_AND_ADMIN)
+    if not is_hr and (not user.employee or user.employee.id != task.employee_id):
         return jsonify({"error": "Forbidden."}), 403
 
     data = request.get_json(silent=True) or {}
-    for field in ("task_title", "category", "description", "status", "notes"):
+    if is_hr and "task_title" in data:
+        try:
+            task.task_title = clean_required_str(data["task_title"], "Task title", min_len=2, max_len=200)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
+    allowed = ("category", "description", "status", "notes") if is_hr else ("status", "notes")
+    for field in allowed:
         if field in data:
-            setattr(task, field, data[field])
+            val = clean_optional_str(data[field]) if isinstance(data[field], str) else data[field]
+            setattr(task, field, val)
     if data.get("status") == "completed" and not task.completed_at:
         task.completed_at = utcnow()
     db.session.commit()
@@ -430,7 +509,7 @@ def update_onboarding_task(task_id: int):
 @onboarding_bp.get("/offboarding")
 @require_roles(*HR_AND_ADMIN)
 def list_offboarding():
-    query = tenant_query(OffboardingRecord).order_by(OffboardingRecord.created_at.desc())
+    query = tenant_query(OffboardingRecord).options(joinedload(OffboardingRecord.employee)).order_by(OffboardingRecord.created_at.desc())
     return jsonify(paginate_query(query)), 200
 
 
@@ -446,13 +525,16 @@ def initiate_offboarding():
         return jsonify({"error": "employee_id, resignation_date, and last_working_day are required."}), 400
 
     emp = get_tenant_record(Employee, int(emp_id), "Employee")
+    if OffboardingRecord.query.filter(OffboardingRecord.company_id == user.company_id, OffboardingRecord.employee_id == emp.id, OffboardingRecord.status != "cancelled").first():
+        return jsonify({"error": "An offboarding record already exists for this employee."}), 409
+
     rec = OffboardingRecord(
         company_id=user.company_id,
         employee_id=emp.id,
         resignation_date=res_date,
         last_working_day=lwd,
-        reason=data.get("reason"),
-        exit_type=data.get("exit_type", "resignation"),
+        reason=clean_optional_str(data.get("reason"), max_len=400),
+        exit_type=(data.get("exit_type") or "resignation").strip(),
         exit_checklist=data.get(
             "exit_checklist",
             [
@@ -493,6 +575,7 @@ def update_offboarding(rec_id: int):
         rec.employee.exit_date = rec.last_working_day
         if rec.employee.user:
             rec.employee.user.is_active = False
+            rec.employee.user.token_version = int(rec.employee.user.token_version or 1) + 1
 
     record_audit_log(user.company_id, user.id, "offboarding_updated", "onboarding", "offboarding", rec.id)
     db.session.commit()
@@ -510,26 +593,33 @@ def list_assets():
         status = (request.args.get("status") or "").strip()
         category = (request.args.get("category") or "").strip()
         search = (request.args.get("search") or "").strip()
-        query = tenant_query(Asset).order_by(Asset.created_at.desc())
+        query = tenant_query(Asset).options(joinedload(Asset.branch)).order_by(Asset.created_at.desc())
         if status:
             query = query.filter_by(status=status)
         if category:
             query = query.filter_by(category=category)
         if search:
-            like = f"%{search}%"
-            query = query.filter(db.or_(Asset.name.ilike(like), Asset.asset_tag.ilike(like)))
+            like = f"%{escape_like(search)}%"
+            query = query.filter(db.or_(Asset.name.ilike(like, escape="\\"), Asset.asset_tag.ilike(like, escape="\\")))
         return jsonify(paginate_query(query)), 200
 
-    # Regular employee sees their own assigned assets
     if not user.employee:
-        return jsonify({"items": [], "pagination": {"page": 1, "per_page": 20, "total": 0, "pages": 0}}), 200
+        return jsonify(empty_pagination()), 200
     assignments = AssetAssignment.query.filter_by(
         company_id=user.company_id, employee_id=user.employee.id, status="assigned"
     ).all()
+    items = [a.asset.to_dict() for a in assignments if a.asset]
     return jsonify(
         {
-            "items": [a.asset.to_dict() for a in assignments if a.asset],
-            "pagination": {"page": 1, "per_page": len(assignments) or 20, "total": len(assignments), "pages": 1},
+            "items": items,
+            "pagination": {
+                "page": 1,
+                "per_page": len(items) or 20,
+                "total": len(items),
+                "pages": 1 if items else 0,
+                "has_next": False,
+                "has_prev": False,
+            },
         }
     ), 200
 
@@ -539,10 +629,11 @@ def list_assets():
 def create_asset():
     company_id = get_current_company_id()
     data = request.get_json(silent=True) or {}
-    tag = (data.get("asset_tag") or "").strip().upper()
-    name = (data.get("name") or "").strip()
-    if not tag or not name:
-        return jsonify({"error": "asset_tag and name are required."}), 400
+    try:
+        tag = clean_required_str(data.get("asset_tag"), "Asset tag", min_len=2, max_len=60).upper()
+        name = clean_required_str(data.get("name"), "Asset name", min_len=2, max_len=150)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     if Asset.query.filter_by(company_id=company_id, asset_tag=tag).first():
         return jsonify({"error": f"Asset tag '{tag}' already exists."}), 409
 
@@ -550,16 +641,16 @@ def create_asset():
         company_id=company_id,
         asset_tag=tag,
         name=name,
-        category=data.get("category", "laptop"),
-        brand=data.get("brand"),
-        model=data.get("model"),
-        serial_number=data.get("serial_number"),
+        category=(data.get("category") or "laptop").strip(),
+        brand=clean_optional_str(data.get("brand"), max_len=80),
+        model=clean_optional_str(data.get("model"), max_len=100),
+        serial_number=clean_optional_str(data.get("serial_number"), max_len=100),
         purchase_date=parse_date(data.get("purchase_date")),
         purchase_cost=Decimal(str(data["purchase_cost"])) if data.get("purchase_cost") else None,
-        condition_status=data.get("condition_status", "good"),
+        condition_status=(data.get("condition_status") or "good").strip(),
         status="available",
-        branch_id=data.get("branch_id"),
-        notes=data.get("notes"),
+        branch_id=data.get("branch_id") or None,
+        notes=clean_optional_str(data.get("notes"), max_len=300),
     )
     db.session.add(asset)
     db.session.commit()
@@ -571,9 +662,15 @@ def create_asset():
 def update_asset(asset_id: int):
     asset = get_tenant_record(Asset, asset_id, "Asset")
     data = request.get_json(silent=True) or {}
-    for field in ("name", "category", "brand", "model", "serial_number", "condition_status", "status", "branch_id", "notes"):
+    if "name" in data:
+        try:
+            asset.name = clean_required_str(data["name"], "Asset name", min_len=2, max_len=150)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
+    for field in ("category", "brand", "model", "serial_number", "condition_status", "status", "branch_id", "notes"):
         if field in data:
-            setattr(asset, field, data[field])
+            val = clean_optional_str(data[field]) if isinstance(data[field], str) else data[field]
+            setattr(asset, field, val)
     if "purchase_date" in data:
         asset.purchase_date = parse_date(data["purchase_date"])
     if "purchase_cost" in data and data["purchase_cost"] is not None:
@@ -602,7 +699,7 @@ def assign_asset(asset_id: int):
         employee_id=emp.id,
         assigned_by=user.id,
         expected_return_date=parse_date(data.get("expected_return_date")),
-        notes=data.get("notes"),
+        notes=clean_optional_str(data.get("notes"), max_len=300),
         status="assigned",
     )
     asset.status = "assigned"
@@ -622,7 +719,7 @@ def return_asset(asset_id: int):
     data = request.get_json(silent=True) or {}
     active.status = "returned"
     active.returned_at = utcnow()
-    active.return_condition = data.get("return_condition", "good")
+    active.return_condition = (data.get("return_condition") or "good").strip()
     asset.condition_status = active.return_condition
     asset.status = "available"
     db.session.commit()
@@ -636,7 +733,7 @@ def asset_history(asset_id: int):
     history = AssetAssignment.query.filter_by(company_id=asset.company_id, asset_id=asset.id).order_by(
         AssetAssignment.assigned_at.desc()
     )
-    return jsonify({"items": [h.to_dict() for h in history.all()]}), 200
+    return jsonify(paginate_query(history)), 200
 
 
 # ==================== EXPENSES ====================
@@ -645,8 +742,8 @@ def asset_history(asset_id: int):
 @expenses_bp.get("/categories")
 @require_auth
 def list_expense_categories():
-    items = tenant_query(ExpenseCategory).filter_by(is_active=True).order_by(ExpenseCategory.name.asc()).all()
-    return jsonify({"items": [c.to_dict() for c in items]}), 200
+    query = tenant_query(ExpenseCategory).filter_by(is_active=True).order_by(ExpenseCategory.name.asc())
+    return jsonify(paginate_query(query, default_per_page=50)), 200
 
 
 @expenses_bp.post("/categories")
@@ -654,10 +751,11 @@ def list_expense_categories():
 def create_expense_category():
     company_id = get_current_company_id()
     data = request.get_json(silent=True) or {}
-    name = (data.get("name") or "").strip()
-    code = (data.get("code") or "").strip().upper()
-    if not name or not code:
-        return jsonify({"error": "Category name and code are required."}), 400
+    try:
+        name = clean_required_str(data.get("name"), "Category name", min_len=2, max_len=120)
+        code = clean_required_str(data.get("code"), "Category code", min_len=1, max_len=30).upper()
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     if ExpenseCategory.query.filter_by(company_id=company_id, code=code).first():
         return jsonify({"error": "Expense category code already exists."}), 409
 
@@ -667,7 +765,7 @@ def create_expense_category():
         code=code,
         max_limit=Decimal(str(data["max_limit"])) if data.get("max_limit") else None,
         requires_receipt=bool(data.get("requires_receipt", True)),
-        description=data.get("description"),
+        description=clean_optional_str(data.get("description"), max_len=300),
     )
     db.session.add(cat)
     db.session.commit()
@@ -678,15 +776,31 @@ def create_expense_category():
 @require_auth
 def list_expenses():
     user = get_current_user()
-    query = tenant_query(Expense)
+    query = (
+        tenant_query(Expense)
+        .options(joinedload(Expense.employee), joinedload(Expense.category))
+        .join(Employee, Expense.employee_id == Employee.id)
+    )
     if not user.has_any_role(ROLE_COMPANY_ADMIN, ROLE_HR_MANAGER, ROLE_PAYROLL_FINANCE):
         if not user.employee:
-            return jsonify({"items": [], "pagination": {"page": 1, "per_page": 20, "total": 0, "pages": 0}}), 200
-        query = query.filter_by(employee_id=user.employee.id)
+            return jsonify(empty_pagination()), 200
+        query = query.filter(Expense.employee_id == user.employee.id)
 
     status = (request.args.get("status") or "").strip()
+    search = (request.args.get("search") or "").strip()
     if status:
-        query = query.filter_by(status=status)
+        query = query.filter(Expense.status == status)
+    if search:
+        like = f"%{escape_like(search)}%"
+        full_name_expr = db.func.concat(Employee.first_name, " ", Employee.last_name)
+        query = query.filter(
+            db.or_(
+                Expense.title.ilike(like, escape="\\"),
+                Employee.first_name.ilike(like, escape="\\"),
+                Employee.last_name.ilike(like, escape="\\"),
+                full_name_expr.ilike(like, escape="\\"),
+            )
+        )
     query = query.order_by(Expense.expense_date.desc(), Expense.id.desc())
     return jsonify(paginate_query(query)), 200
 
@@ -706,16 +820,32 @@ def submit_expense():
         receipt_file = None
 
     cat_id = data.get("category_id")
-    title = (data.get("title") or "").strip()
+    try:
+        title = clean_required_str(data.get("title"), "Expense title", min_len=2, max_len=200)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     exp_date = parse_date(data.get("expense_date"))
     amount = data.get("amount")
 
-    if not cat_id or not title or not exp_date or not amount or float(amount) <= 0:
+    if not cat_id or not exp_date or not amount or float(amount) <= 0:
         return jsonify({"error": "category_id, title, expense_date, and positive amount are required."}), 400
 
     cat = get_tenant_record(ExpenseCategory, int(cat_id), "Expense Category")
-    if cat.max_limit and Decimal(str(amount)) > cat.max_limit:
+    amt_dec = Decimal(str(amount))
+    if cat.max_limit and amt_dec > cat.max_limit:
         return jsonify({"error": f"Amount exceeds category limit of {float(cat.max_limit)}."}), 400
+
+    # Prevent duplicate pending claim on rapid double submit (#32)
+    dup = Expense.query.filter_by(
+        company_id=user.company_id,
+        employee_id=user.employee.id,
+        title=title,
+        expense_date=exp_date,
+        amount=amt_dec,
+        status="pending",
+    ).first()
+    if dup:
+        return jsonify({"error": "An identical pending expense claim already exists."}), 409
 
     receipt_name = None
     receipt_path = None
@@ -731,9 +861,9 @@ def submit_expense():
         category_id=cat.id,
         title=title,
         expense_date=exp_date,
-        amount=Decimal(str(amount)),
-        currency=data.get("currency", "INR"),
-        description=data.get("description"),
+        amount=amt_dec,
+        currency=(data.get("currency") or "INR").strip(),
+        description=clean_optional_str(data.get("description"), max_len=1000),
         receipt_file_name=receipt_name,
         receipt_file_path=receipt_path,
         status="pending",
@@ -743,20 +873,36 @@ def submit_expense():
     return jsonify({"expense": exp.to_dict()}), 201
 
 
+@expenses_bp.get("/<int:exp_id>/receipt")
+@require_auth
+def download_expense_receipt(exp_id: int):
+    user = get_current_user()
+    exp = get_tenant_record(Expense, exp_id, "Expense")
+    if not (user.has_any_role(ROLE_COMPANY_ADMIN, ROLE_HR_MANAGER, ROLE_PAYROLL_FINANCE) or (user.employee and user.employee.id == exp.employee_id)):
+        return jsonify({"error": "Forbidden: receipt access denied."}), 403
+    if not exp.receipt_file_path:
+        return jsonify({"error": "No receipt uploaded for this expense."}), 404
+    upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    full_path = (upload_root / exp.receipt_file_path).resolve()
+    if upload_root not in full_path.parents or not full_path.exists():
+        return jsonify({"error": "Receipt file not found on server."}), 404
+    return send_file(str(full_path), as_attachment=True, download_name=exp.receipt_file_name)
+
+
 @expenses_bp.post("/<int:exp_id>/action")
 @require_roles(ROLE_COMPANY_ADMIN, ROLE_HR_MANAGER, ROLE_PAYROLL_FINANCE)
 def act_on_expense(exp_id: int):
     user = get_current_user()
     exp = get_tenant_record(Expense, exp_id, "Expense")
     data = request.get_json(silent=True) or {}
-    action = data.get("action")  # approved, rejected, reimbursed
+    action = (data.get("action") or "").strip()
     if action not in ("approved", "rejected", "reimbursed"):
         return jsonify({"error": "Action must be 'approved', 'rejected', or 'reimbursed'."}), 400
 
     exp.status = action
     exp.reviewed_by = user.id
     exp.reviewed_at = utcnow()
-    exp.reviewer_note = data.get("reviewer_note")
+    exp.reviewer_note = clean_optional_str(data.get("reviewer_note"), max_len=300)
     if action == "reimbursed":
         exp.reimbursed_at = utcnow()
 
@@ -782,14 +928,23 @@ def act_on_expense(exp_id: int):
 @require_auth
 def list_hr_requests():
     user = get_current_user()
-    query = tenant_query(HRRequest)
+    query = tenant_query(HRRequest).options(joinedload(HRRequest.employee))
     if not user.has_any_role(*HR_AND_ADMIN):
         if not user.employee:
-            return jsonify({"items": [], "pagination": {"page": 1, "per_page": 20, "total": 0, "pages": 0}}), 200
+            return jsonify(empty_pagination()), 200
         query = query.filter_by(employee_id=user.employee.id)
     status = (request.args.get("status") or "").strip()
+    search = (request.args.get("search") or "").strip()
     if status:
         query = query.filter_by(status=status)
+    if search:
+        like = f"%{escape_like(search)}%"
+        query = query.filter(
+            db.or_(
+                HRRequest.subject.ilike(like, escape="\\"),
+                HRRequest.description.ilike(like, escape="\\"),
+            )
+        )
     query = query.order_by(HRRequest.created_at.desc())
     return jsonify(paginate_query(query)), 200
 
@@ -801,18 +956,29 @@ def create_hr_request():
     if not user.employee:
         return jsonify({"error": "Employee profile required to submit an HR request."}), 400
     data = request.get_json(silent=True) or {}
-    subject = (data.get("subject") or "").strip()
-    description = (data.get("description") or "").strip()
-    if not subject or not description:
-        return jsonify({"error": "Subject and description are required."}), 400
+    try:
+        subject = clean_required_str(data.get("subject"), "Subject", min_len=2, max_len=200)
+        description = clean_required_str(data.get("description"), "Description", min_len=2, max_len=5000)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
+
+    # Prevent rapid duplicate identical open request (#32)
+    dup = HRRequest.query.filter_by(
+        company_id=user.company_id,
+        employee_id=user.employee.id,
+        subject=subject,
+        status="open",
+    ).first()
+    if dup and dup.description == description:
+        return jsonify({"error": "An identical open HR request already exists."}), 409
 
     req = HRRequest(
         company_id=user.company_id,
         employee_id=user.employee.id,
-        category=data.get("category", "general"),
+        category=(data.get("category") or "general").strip(),
         subject=subject,
         description=description,
-        priority=data.get("priority", "normal"),
+        priority=(data.get("priority") or "normal").strip(),
         status="open",
     )
     db.session.add(req)
@@ -827,11 +993,14 @@ def update_hr_request(req_id: int):
     req = get_tenant_record(HRRequest, req_id, "HR Request")
     data = request.get_json(silent=True) or {}
     if "status" in data:
-        req.status = data["status"]
+        new_status = (data["status"] or "").strip()
+        if new_status not in ("open", "in_progress", "resolved", "closed"):
+            return jsonify({"error": "Status must be open, in_progress, resolved, or closed."}), 400
+        req.status = new_status
         if req.status in ("resolved", "closed"):
             req.resolved_at = utcnow()
     if "resolution_note" in data:
-        req.resolution_note = data["resolution_note"]
+        req.resolution_note = clean_optional_str(data["resolution_note"], max_len=2000)
     req.assigned_to_user_id = user.id
 
     if req.employee and req.employee.user_id:

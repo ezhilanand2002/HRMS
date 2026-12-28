@@ -539,4 +539,66 @@ def test_data_consistency_absent_timing_and_payroll_parity(client, app):
     ).status_code == 403
 
 
+def test_recruitment_hr_requests_duplicate_guards_and_actions(client):
+    hr_tok = login_as(client, "hr@qorolabs.com", "HrManager@123")
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+
+    # Recruitment job-specific applicants filter (#22) + duplicate candidate guard (#32)
+    j1 = client.post("/api/recruitment/jobs", headers=auth_headers(hr_tok), json={"title": "Backend Python Engineer"}).get_json()["job"]
+    j2 = client.post("/api/recruitment/jobs", headers=auth_headers(hr_tok), json={"title": "QA Automation Lead"}).get_json()["job"]
+
+    c1 = client.post(
+        "/api/recruitment/candidates",
+        headers=auth_headers(hr_tok),
+        json={"job_id": j1["id"], "full_name": "Neha Kapoor", "email": "neha.kapoor@example.com", "phone": "9811122233"},
+    )
+    assert c1.status_code == 201
+    # Duplicate candidate on same job returns 409
+    assert client.post(
+        "/api/recruitment/candidates",
+        headers=auth_headers(hr_tok),
+        json={"job_id": j1["id"], "full_name": "Neha Kapoor", "email": "neha.kapoor@example.com", "phone": "9811122233"},
+    ).status_code == 409
+
+    c2 = client.post(
+        "/api/recruitment/candidates",
+        headers=auth_headers(hr_tok),
+        json={"job_id": j2["id"], "full_name": "Rahul Nair", "email": "rahul.nair@example.com", "phone": "9822233344"},
+    )
+    assert c2.status_code == 201
+
+    j1_cands = client.get(f"/api/recruitment/candidates?job_id={j1['id']}", headers=auth_headers(hr_tok)).get_json()["items"]
+    assert len(j1_cands) == 1 and j1_cands[0]["full_name"] == "Neha Kapoor"
+
+    # Full multi-line HR Request description preserved (#23) + duplicate open request blocked (#32)
+    long_desc = "Line 1: Requesting salary certificate.\nLine 2: Needed for housing loan verification.\n" + ("Detail " * 30)
+    hr_req = client.post(
+        "/api/hr-requests",
+        headers=auth_headers(emp_tok),
+        json={"subject": "Salary Certificate", "description": long_desc, "category": "certificate"},
+    )
+    assert hr_req.status_code == 201
+    assert hr_req.get_json()["hr_request"]["description"] == long_desc.strip()
+
+    assert client.post(
+        "/api/hr-requests",
+        headers=auth_headers(emp_tok),
+        json={"subject": "Salary Certificate", "description": long_desc, "category": "certificate"},
+    ).status_code == 409
+
+    # Apply Leave with optional reason succeeds (#27)
+    lt_id = client.get("/api/leave/types", headers=auth_headers(emp_tok)).get_json()["items"][0]["id"]
+    d = date.today() + timedelta(days=28)
+    while d.weekday() != 2:  # Wednesday
+        d += timedelta(days=1)
+    opt_leave = client.post(
+        "/api/leave/requests",
+        headers=auth_headers(emp_tok),
+        json={"leave_type_id": lt_id, "start_date": d.isoformat(), "end_date": d.isoformat()},
+    )
+    assert opt_leave.status_code == 201
+    assert opt_leave.get_json()["leave_request"]["reason"] == ""
+
+
+
 
