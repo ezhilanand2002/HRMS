@@ -241,8 +241,12 @@ describe("Admin Frontend Components & Integration", () => {
     );
 
     expect(screen.getByText("HIRE-TO-RETIRE")).toBeInTheDocument();
+    expect(DEMO_CONTACT_EMAIL).toBe("sales@qorolabs.com");
     const demoLink = screen.getByRole("link", { name: /Book a Demo/i });
     expect(demoLink).toHaveAttribute("href", expect.stringContaining(`mailto:${DEMO_CONTACT_EMAIL}`));
+    expect(screen.getByText("+91 99940 41819")).toBeInTheDocument();
+    expect(screen.getByText(/Durgakalani, Sembakkam, Chennai/i)).toBeInTheDocument();
+    expect(screen.getByText(/Seetharaman Salai, Salem, TN 636009/i)).toBeInTheDocument();
 
     expect(screen.queryByText(/Interactive Sample Preview/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/15 Connected/i)).not.toBeInTheDocument();

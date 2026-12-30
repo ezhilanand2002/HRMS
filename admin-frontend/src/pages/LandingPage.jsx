@@ -3,16 +3,18 @@ import { Link } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Code2,
   IndianRupee,
   Layers,
   Mail,
-  MapPin,
   Menu,
   Moon,
+  Phone,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -22,7 +24,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 
 // Configurable contact email for Request/Book Demo links (swap cleanly here anytime)
-export const DEMO_CONTACT_EMAIL = "hr@qorolabs.com";
+export const DEMO_CONTACT_EMAIL = "sales@qorolabs.com";
 const DEMO_MAILTO = `mailto:${DEMO_CONTACT_EMAIL}?subject=${encodeURIComponent("QoroLabs HRMS — Demo Request")}&body=${encodeURIComponent("Hello QoroLabs Team,\n\nI would like to schedule a walkthrough of QoroLabs HRMS for our organization.\n\nCompany Name:\nTeam Size:\nPreferred Time:\n")}`;
 
 const HERO_HIGHLIGHTS = [
@@ -539,16 +541,42 @@ export default function LandingPage() {
                 <li><a href={DEMO_MAILTO}>Request Guided Demo</a></li>
               </ul>
             </div>
-            <div className="col-12 col-md-6 col-lg">
-              <h6 className="fw-bold mb-3">QoroLabs Company</h6>
+            <div className="col-12 col-md-8 col-lg-4">
+              <h6 className="fw-bold mb-3">Get in Touch</h6>
               <div className="d-flex flex-column gap-2 small text-secondary">
-                <div className="d-flex align-items-start gap-2">
-                  <MapPin size={15} className="text-brand flex-shrink-0 mt-1" />
-                  <span>420 Outer Ring Road, Bellandur, Bengaluru, Karnataka, India</span>
-                </div>
                 <div className="d-flex align-items-center gap-2">
                   <Mail size={15} className="text-brand flex-shrink-0" />
-                  <a href={DEMO_MAILTO}>{DEMO_CONTACT_EMAIL}</a>
+                  <a href={DEMO_MAILTO} className="fw-medium">{DEMO_CONTACT_EMAIL}</a>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <Phone size={15} className="text-brand flex-shrink-0" />
+                  <a href="tel:+919994041819" className="fw-medium">+91 99940 41819</a>
+                </div>
+                <div className="hrms-card p-2 px-3 mt-1 d-flex align-items-start gap-2">
+                  <span className="badge hrms-badge-lilac rounded-3 p-2 d-inline-flex align-items-center justify-content-center flex-shrink-0">
+                    <Building2 size={14} className="text-brand" />
+                  </span>
+                  <div>
+                    <div className="fw-bold text-brand" style={{ fontSize: "0.7rem", letterSpacing: "0.05em" }}>
+                      REGISTERED ADDRESS
+                    </div>
+                    <div style={{ color: "var(--text-primary)", fontSize: "0.82rem" }}>
+                      Durgakalani, Sembakkam, Chennai
+                    </div>
+                  </div>
+                </div>
+                <div className="hrms-card p-2 px-3 d-flex align-items-start gap-2">
+                  <span className="badge hrms-badge-lilac rounded-3 p-2 d-inline-flex align-items-center justify-content-center flex-shrink-0">
+                    <Code2 size={14} className="text-brand" />
+                  </span>
+                  <div>
+                    <div className="fw-bold text-brand" style={{ fontSize: "0.7rem", letterSpacing: "0.05em" }}>
+                      DEVELOPMENT ADDRESS
+                    </div>
+                    <div style={{ color: "var(--text-primary)", fontSize: "0.82rem" }}>
+                      No. 167/80, Rathinasamy Puram, Seetharaman Salai, Salem, TN 636009
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
