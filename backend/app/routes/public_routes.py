@@ -10,12 +10,23 @@ from app.services.mail_service import send_demo_request_email
 from app.utils.helpers import paginate_query
 
 public_bp = Blueprint("public", __name__, url_prefix="/api/public")
+_DEMO_TABLE_READY = False
+
+
+def _ensure_demo_table() -> None:
+    """Create demo_requests table on first use if production DB hasn't run flask db upgrade yet."""
+    global _DEMO_TABLE_READY
+    if _DEMO_TABLE_READY:
+        return
+    DemoRequest.__table__.create(db.engine, checkfirst=True)
+    _DEMO_TABLE_READY = True
 
 
 @public_bp.post("/demo-requests")
 @limiter.limit("10 per minute")
 def create_demo_request():
     """Persist a public Book a Demo request and send notification email to QoroLabs sales."""
+    _ensure_demo_table()
     try:
         data = validate_payload(DemoRequestSchema, request.get_json(silent=True))
     except ValidationError as err:
@@ -68,5 +79,6 @@ def create_demo_request():
 @require_roles(ROLE_COMPANY_ADMIN)
 def list_demo_requests():
     """Allow Company Admins to review submitted demo requests."""
+    _ensure_demo_table()
     query = DemoRequest.query.order_by(DemoRequest.created_at.desc(), DemoRequest.id.desc())
     return jsonify(paginate_query(query)), 200
