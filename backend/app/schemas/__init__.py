@@ -175,3 +175,37 @@ class LeaveRequestSchema(TrimMixin, Schema):
     def check_dates(self, data, **kwargs):
         if data["end_date"] < data["start_date"]:
             raise ValidationError("End date cannot be earlier than start date.", field_name="end_date")
+
+
+class DemoRequestSchema(TrimMixin, Schema):
+    full_name = fields.Str(
+        required=True,
+        validate=validate.Length(min=2, max=150, error="Full name must be at least 2 non-space characters."),
+    )
+    email = fields.Email(
+        required=True,
+        error_messages={"required": "Work email is required.", "invalid": "Enter a valid work email address."},
+    )
+    company_name = fields.Str(
+        required=True,
+        validate=validate.Length(min=2, max=180, error="Company name must be at least 2 non-space characters."),
+    )
+    phone = fields.Str(allow_none=True, load_default=None)
+    team_size = fields.Str(allow_none=True, load_default=None, validate=validate.Length(max=40))
+    preferred_date = fields.Str(allow_none=True, load_default=None, validate=validate.Length(max=64))
+    notes = fields.Str(allow_none=True, load_default=None, validate=validate.Length(max=1000))
+    source_button = fields.Str(allow_none=True, load_default=None, validate=validate.Length(max=80))
+
+    @pre_load
+    def normalize_optionals(self, data, **kwargs):
+        if isinstance(data, dict):
+            cleaned = dict(data)
+            for opt_key in ("phone", "team_size", "preferred_date", "notes", "source_button"):
+                if opt_key in cleaned and isinstance(cleaned[opt_key], str) and not cleaned[opt_key].strip():
+                    cleaned[opt_key] = None
+            return cleaned
+        return data
+
+    @validates("phone")
+    def check_phone(self, value, **kwargs):
+        _validate_phone_value(value)

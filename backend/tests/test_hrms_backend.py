@@ -600,5 +600,101 @@ def test_recruitment_hr_requests_duplicate_guards_and_actions(client):
     assert opt_leave.get_json()["leave_request"]["reason"] == ""
 
 
+def test_public_demo_request_persistence_and_smtp_dispatch(client, app, monkeypatch):
+    # Validation: reject whitespace-only name/company and invalid 10-digit phone
+    bad = client.post(
+        "/api/public/demo-requests",
+        json={"full_name": "   ", "email": "not-an-email", "company_name": " ", "phone": "12345"},
+    )
+    assert bad.status_code == 400
+
+    # Valid demo request when SMTP_HOST is blank: persists in MySQL with pending_smtp
+    res_saved = client.post(
+        "/api/public/demo-requests",
+        json={
+            "full_name": " Karthik Subramanian ",
+            "email": "Karthik@AcmeIndia.in",
+            "company_name": " Acme India Tech Pvt Ltd ",
+            "phone": "9876543210",
+            "team_size": "26-100",
+            "notes": "Interested in INR payroll walkthrough.",
+            "source_button": "Book a Demo",
+        },
+    )
+    assert res_saved.status_code == 201
+    body_saved = res_saved.get_json()
+    assert body_saved["email_dispatched"] is False
+    assert body_saved["demo_request"]["recipient_email"] == "sales@qorolabs.com"
+    assert body_saved["demo_request"]["email_status"] == "pending_smtp"
+    assert body_saved["demo_request"]["full_name"] == "Karthik Subramanian"
+    assert body_saved["demo_request"]["email"] == "karthik@acmeindia.in"
+
+    # Mocked SMTP dispatch verifies email_status == "sent" and Reply-To requester email
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=12):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def ehlo(self):
+            return None
+
+        def starttls(self, context=None):
+            return None
+
+        def login(self, user, password):
+            self.logged_in_user = user
+
+        def send_message(self, msg):
+            sent_messages.append(msg)
+
+    import app.services.mail_service as mail_mod
+
+    monkeypatch.setattr(mail_mod.smtplib, "SMTP", FakeSMTP)
+    old_host = app.config.get("SMTP_HOST", "")
+    old_user = app.config.get("SMTP_USERNAME", "")
+    old_pass = app.config.get("SMTP_PASSWORD", "")
+    app.config["SMTP_HOST"] = "smtp.example.com"
+    app.config["SMTP_USERNAME"] = "bot@qorolabs.com"
+    app.config["SMTP_PASSWORD"] = "app-secret"
+    try:
+        res_sent = client.post(
+            "/api/public/demo-requests",
+            json={
+                "full_name": "Meenakshi Sundaram",
+                "email": "meenakshi@chennaiops.in",
+                "company_name": "Chennai Ops Solutions",
+                "source_button": "Request Demo",
+            },
+        )
+    finally:
+        app.config["SMTP_HOST"] = old_host
+        app.config["SMTP_USERNAME"] = old_user
+        app.config["SMTP_PASSWORD"] = old_pass
+
+    assert res_sent.status_code == 201
+    body_sent = res_sent.get_json()
+    assert body_sent["email_dispatched"] is True
+    assert body_sent["demo_request"]["email_status"] == "sent"
+    assert len(sent_messages) == 1
+    assert sent_messages[0]["To"] == "sales@qorolabs.com"
+    assert sent_messages[0]["Reply-To"] == "meenakshi@chennaiops.in"
+
+    # Admin can review submitted demo requests; employee receives 403
+    adm_tok = login_as(client, "admin@qorolabs.com", "Admin@123")
+    emp_tok = login_as(client, "employee@qorolabs.com", "Employee@123")
+    assert client.get("/api/public/demo-requests", headers=auth_headers(emp_tok)).status_code == 403
+    list_res = client.get("/api/public/demo-requests", headers=auth_headers(adm_tok))
+    assert list_res.status_code == 200
+    assert list_res.get_json()["pagination"]["total"] >= 2
+
+
 
 

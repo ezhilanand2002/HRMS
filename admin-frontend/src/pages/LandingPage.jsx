@@ -15,6 +15,7 @@ import {
   Menu,
   Moon,
   Phone,
+  Send,
   Shield,
   ShieldCheck,
   Smartphone,
@@ -22,10 +23,13 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import api, { getErrorMessage } from "../services/api";
+import { ModalDialog } from "../components/ModalDialog";
 
-// Configurable contact email for Request/Book Demo links (swap cleanly here anytime)
+// Configurable contact email for demo & sales inquiries
 export const DEMO_CONTACT_EMAIL = "sales@qorolabs.com";
-const DEMO_MAILTO = `mailto:${DEMO_CONTACT_EMAIL}?subject=${encodeURIComponent("QoroLabs HRMS — Demo Request")}&body=${encodeURIComponent("Hello QoroLabs Team,\n\nI would like to schedule a walkthrough of QoroLabs HRMS for our organization.\n\nCompany Name:\nTeam Size:\nPreferred Time:\n")}`;
+const DEMO_MAILTO = `mailto:${DEMO_CONTACT_EMAIL}?subject=${encodeURIComponent("QoroLabs HRMS — Demo Request")}`;
+const PHONE_PATTERN = /^\d{10}$/;
 
 const HERO_HIGHLIGHTS = [
   { label: "HR Modules", value: "15+ Core", sub: "Unified Hire-to-Retire", cls: "hrms-pastel-mint", color: "#059669", icon: Layers },
@@ -110,9 +114,19 @@ const FAQ_ITEMS = [
   },
   {
     q: "How do I request a live walkthrough or sandbox demo?",
-    a: `Click any "Request Demo" or "Book a Demo" button on this page to send a pre-filled demo request directly to ${DEMO_CONTACT_EMAIL}, or sign in on /login if you already have workspace credentials.`,
+    a: `Click any "Request Demo" or "Book a Demo" button on this page to submit your company details — our backend stores your inquiry and notifies ${DEMO_CONTACT_EMAIL} right away.`,
   },
 ];
+
+const INITIAL_DEMO_FORM = {
+  full_name: "",
+  email: "",
+  company_name: "",
+  phone: "",
+  team_size: "26-100",
+  preferred_date: "",
+  notes: "",
+};
 
 export default function LandingPage() {
   const { theme, toggleTheme } = useAuth();
@@ -121,7 +135,66 @@ export default function LandingPage() {
   const [activeRole, setActiveRole] = useState("company_admin");
   const [openFaq, setOpenFaq] = useState(0);
 
+  const [showDemoModal, setShowDemoModal] = useState(false);
+  const [demoSource, setDemoSource] = useState("Book a Demo");
+  const [demoForm, setDemoForm] = useState(INITIAL_DEMO_FORM);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const [demoResult, setDemoResult] = useState(null);
+
   const roleData = ROLE_WORKSPACES[activeRole];
+
+  const openDemoModal = (source = "Book a Demo") => {
+    setMobileMenuOpen(false);
+    setOpenDropdown(null);
+    setDemoSource(source);
+    setDemoError("");
+    setDemoResult(null);
+    setShowDemoModal(true);
+  };
+
+  const closeDemoModal = () => {
+    if (demoBusy) return;
+    setShowDemoModal(false);
+  };
+
+  const submitDemoRequest = async (e) => {
+    e.preventDefault();
+    setDemoError("");
+    const full_name = demoForm.full_name.trim();
+    const email = demoForm.email.trim();
+    const company_name = demoForm.company_name.trim();
+    const phone = demoForm.phone.trim();
+
+    if (full_name.length < 2 || company_name.length < 2 || !email) {
+      setDemoError("Full name, work email, and company name are required.");
+      return;
+    }
+    if (phone && !PHONE_PATTERN.test(phone)) {
+      setDemoError("Phone number must be exactly 10 digits (0-9 only).");
+      return;
+    }
+
+    setDemoBusy(true);
+    try {
+      const res = await api.post("/public/demo-requests", {
+        full_name,
+        email,
+        company_name,
+        phone: phone || null,
+        team_size: demoForm.team_size || null,
+        preferred_date: demoForm.preferred_date || null,
+        notes: demoForm.notes.trim() || null,
+        source_button: demoSource,
+      });
+      setDemoResult(res.data);
+      setDemoForm(INITIAL_DEMO_FORM);
+    } catch (err) {
+      setDemoError(getErrorMessage(err, "Unable to submit demo request right now. Please try again."));
+    } finally {
+      setDemoBusy(false);
+    }
+  };
 
   const scrollToSection = (id) => {
     setOpenDropdown(null);
@@ -209,9 +282,9 @@ export default function LandingPage() {
             <Link to="/login" className="btn btn-outline-primary btn-sm px-3 py-2">
               Sign In
             </Link>
-            <a href={DEMO_MAILTO} className="btn btn-primary btn-sm px-4 py-2">
+            <button type="button" className="btn btn-primary btn-sm px-4 py-2" onClick={() => openDemoModal("Header Request Demo")}>
               Request Demo
-            </a>
+            </button>
           </div>
 
           {/* Mobile Hamburger */}
@@ -243,7 +316,7 @@ export default function LandingPage() {
             <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("faq")}>FAQ</button>
             <div className="d-flex gap-2 pt-2">
               <Link to="/login" className="btn btn-outline-primary btn-sm flex-grow-1 py-2">Sign In</Link>
-              <a href={DEMO_MAILTO} className="btn btn-primary btn-sm flex-grow-1 py-2">Request Demo</a>
+              <button type="button" className="btn btn-primary btn-sm flex-grow-1 py-2" onClick={() => openDemoModal("Mobile Menu Request Demo")}>Request Demo</button>
             </div>
           </div>
         )}
@@ -291,9 +364,9 @@ export default function LandingPage() {
             <Link to="/login" className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2" style={{ fontSize: "0.98rem" }}>
               Sign In to Workspace <ArrowRight size={16} />
             </Link>
-            <a href={DEMO_MAILTO} className="btn btn-outline-primary px-4 py-2 d-inline-flex align-items-center gap-2" style={{ fontSize: "0.98rem" }}>
+            <button type="button" className="btn btn-outline-primary px-4 py-2 d-inline-flex align-items-center gap-2" style={{ fontSize: "0.98rem" }} onClick={() => openDemoModal("Hero Book a Demo")}>
               <Mail size={16} /> Book a Demo
-            </a>
+            </button>
           </div>
         </div>
       </section>
@@ -411,9 +484,9 @@ export default function LandingPage() {
                   </div>
                 ))}
               </div>
-              <a href={DEMO_MAILTO} className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2">
+              <button type="button" className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2" onClick={() => openDemoModal("Mobile App Walkthrough")}>
                 Request Mobile App Walkthrough <ArrowRight size={15} />
-              </a>
+              </button>
             </div>
             <div className="col-lg-6">
               <div className="mx-auto p-3 rounded-4 shadow-lg" style={{ maxWidth: 340, backgroundColor: "#0F172A", color: "#ffffff" }}>
@@ -496,9 +569,9 @@ export default function LandingPage() {
               Explore the workspace with your company credentials or request a guided product walkthrough for your HR and leadership team.
             </p>
             <div className="d-flex flex-wrap justify-content-center gap-3">
-              <a href={DEMO_MAILTO} className="btn btn-light px-4 py-2 d-inline-flex align-items-center gap-2">
+              <button type="button" className="btn btn-light px-4 py-2 d-inline-flex align-items-center gap-2" onClick={() => openDemoModal("Bottom Banner Request Demo")}>
                 <Mail size={16} /> Request Demo
-              </a>
+              </button>
               <Link to="/login" className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2">
                 Sign In Now <ArrowRight size={16} />
               </Link>
@@ -538,7 +611,7 @@ export default function LandingPage() {
                 <li><a href="#why-qorolabs" onClick={(e) => { e.preventDefault(); scrollToSection("why-qorolabs"); }}>Why QoroLabs</a></li>
                 <li><a href="#mobile" onClick={(e) => { e.preventDefault(); scrollToSection("mobile"); }}>Expo Mobile App</a></li>
                 <li><a href="#faq" onClick={(e) => { e.preventDefault(); scrollToSection("faq"); }}>Questions &amp; Answers</a></li>
-                <li><a href={DEMO_MAILTO}>Request Guided Demo</a></li>
+                <li><button type="button" className="btn btn-link p-0 text-decoration-none fw-normal" style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }} onClick={() => openDemoModal("Footer Request Guided Demo")}>Request Guided Demo</button></li>
               </ul>
             </div>
             <div className="col-12 col-md-8 col-lg-4">
@@ -594,6 +667,141 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      <ModalDialog show={showDemoModal} title="Book a QoroLabs HRMS Demo" size="md" onClose={closeDemoModal}>
+        {demoResult ? (
+          <div className="d-flex flex-column gap-3 py-2">
+            <div className="hrms-pastel-mint p-3 rounded-4 d-flex align-items-start gap-3">
+              <CheckCircle2 size={22} className="text-success flex-shrink-0 mt-1" />
+              <div>
+                <div className="fw-bold hrms-heading" style={{ color: "var(--text-primary)" }}>
+                  Demo Request Submitted (#{demoResult.demo_request?.id})
+                </div>
+                <p className="small mb-1 mt-1" style={{ color: "var(--text-secondary)" }}>
+                  {demoResult.message}
+                </p>
+                <div className="small fw-semibold text-brand">
+                  Recipient: {demoResult.demo_request?.recipient_email || DEMO_CONTACT_EMAIL}
+                </div>
+              </div>
+            </div>
+            <div className="d-flex justify-content-end">
+              <button type="button" className="btn btn-primary btn-sm px-4" onClick={closeDemoModal}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={submitDemoRequest} className="d-flex flex-column gap-3">
+            <p className="small text-secondary mb-0">
+              Share your organization details and our backend will log your request and send a demo notification to{" "}
+              <span className="fw-semibold text-brand">{DEMO_CONTACT_EMAIL}</span>.
+            </p>
+            {demoError && (
+              <div className="alert alert-danger py-2 small mb-0" role="alert">
+                {demoError}
+              </div>
+            )}
+            <div className="row g-2">
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoFullName">Full Name *</label>
+                <input
+                  id="demoFullName"
+                  type="text"
+                  required
+                  placeholder="Anand Sharma"
+                  className="form-control form-control-sm"
+                  value={demoForm.full_name}
+                  onChange={(e) => setDemoForm({ ...demoForm, full_name: e.target.value })}
+                />
+              </div>
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoWorkEmail">Work Email *</label>
+                <input
+                  id="demoWorkEmail"
+                  type="email"
+                  required
+                  placeholder="name@company.com"
+                  className="form-control form-control-sm"
+                  value={demoForm.email}
+                  onChange={(e) => setDemoForm({ ...demoForm, email: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="row g-2">
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoCompanyName">Company Name *</label>
+                <input
+                  id="demoCompanyName"
+                  type="text"
+                  required
+                  placeholder="QoroLabs Technologies"
+                  className="form-control form-control-sm"
+                  value={demoForm.company_name}
+                  onChange={(e) => setDemoForm({ ...demoForm, company_name: e.target.value })}
+                />
+              </div>
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoPhone">Phone (10 digits)</label>
+                <input
+                  id="demoPhone"
+                  type="tel"
+                  maxLength={10}
+                  placeholder="9994041819"
+                  className="form-control form-control-sm"
+                  value={demoForm.phone}
+                  onChange={(e) => setDemoForm({ ...demoForm, phone: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="row g-2">
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoTeamSize">Team Size</label>
+                <select
+                  id="demoTeamSize"
+                  className="form-select form-select-sm"
+                  value={demoForm.team_size}
+                  onChange={(e) => setDemoForm({ ...demoForm, team_size: e.target.value })}
+                >
+                  <option value="1-25">1–25 employees</option>
+                  <option value="26-100">26–100 employees</option>
+                  <option value="101-500">101–500 employees</option>
+                  <option value="500+">500+ employees</option>
+                </select>
+              </div>
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="demoPreferredDate">Preferred Date</label>
+                <input
+                  id="demoPreferredDate"
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={demoForm.preferred_date}
+                  onChange={(e) => setDemoForm({ ...demoForm, preferred_date: e.target.value })}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="form-label small fw-semibold" htmlFor="demoNotes">Notes / Focus Areas</label>
+              <textarea
+                id="demoNotes"
+                rows={2}
+                placeholder="Attendance, Leave, INR Payroll, or Employee Mobile App..."
+                className="form-control form-control-sm"
+                value={demoForm.notes}
+                onChange={(e) => setDemoForm({ ...demoForm, notes: e.target.value })}
+              />
+            </div>
+            <div className="d-flex justify-content-end gap-2 pt-1">
+              <button type="button" className="btn btn-outline-secondary btn-sm px-3" onClick={closeDemoModal} disabled={demoBusy}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary btn-sm px-4 d-inline-flex align-items-center gap-1" disabled={demoBusy}>
+                <Send size={14} /> {demoBusy ? "Sending Request..." : "Send Demo Request"}
+              </button>
+            </div>
+          </form>
+        )}
+      </ModalDialog>
     </div>
   );
 }

@@ -11,6 +11,7 @@ from app.models.operations import (
     Asset,
     AssetAssignment,
     Candidate,
+    DemoRequest,
     Expense,
     ExpenseCategory,
     HRRequest,
@@ -63,4 +64,5 @@ __all__ = [
     "ExpenseCategory",
     "Expense",
     "HRRequest",
+    "DemoRequest",
 ]

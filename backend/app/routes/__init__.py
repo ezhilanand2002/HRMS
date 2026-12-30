@@ -14,6 +14,7 @@ from app.routes.operations_routes import (
 from app.routes.org_routes import branches_bp, companies_bp, departments_bp, designations_bp, settings_bp
 from app.routes.payroll_routes import payroll_bp, payslips_bp
 from app.routes.performance_routes import performance_bp
+from app.routes.public_routes import public_bp
 from app.routes.reports_routes import reports_bp
 
 ALL_BLUEPRINTS = [
@@ -38,4 +39,5 @@ ALL_BLUEPRINTS = [
     expenses_bp,
     hr_requests_bp,
     reports_bp,
+    public_bp,
 ]
