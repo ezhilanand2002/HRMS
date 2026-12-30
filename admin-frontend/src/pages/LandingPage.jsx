@@ -325,10 +325,6 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section id="hero" className="hrms-landing-hero">
         <div className="hrms-landing-container text-center">
-          <div className="mb-3">
-            <span className="hrms-pill-amber">HIRE-TO-RETIRE</span>
-          </div>
-
           <h1 className="hrms-landing-h1 mx-auto mb-3" style={{ maxWidth: 860 }}>
             Full-Suite <span className="text-brand">HRMS</span> That Empowers People &amp;{" "}
             <span className="text-brand">Automates</span> Operations.

@@ -247,7 +247,7 @@ describe("Admin Frontend Components & Integration", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("HIRE-TO-RETIRE")).toBeInTheDocument();
+    expect(screen.queryByText("HIRE-TO-RETIRE")).not.toBeInTheDocument();
     expect(DEMO_CONTACT_EMAIL).toBe("sales@qorolabs.com");
     expect(screen.getByText("+91 99940 41819")).toBeInTheDocument();
     expect(screen.getByText(/Durgakalani, Sembakkam, Chennai/i)).toBeInTheDocument();
