@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Alert, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import api, { extractError } from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+import { Card, COLORS, PrimaryButton, SecondaryButton, StatusPill } from "../components/UI";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -55,10 +55,13 @@ export function MyPayslipsScreen() {
           <View style={styles.divider} />
           <Text style={styles.sub}>Gross Pay: ₹{Number(selected.gross_pay || 0).toLocaleString("en-IN")}</Text>
           <Text style={styles.sub}>Total Deductions: ₹{Number(selected.total_deductions || 0).toLocaleString("en-IN")}</Text>
-          <Text style={{ fontSize: 18, fontWeight: "800", color: COLORS.success, marginTop: 6 }}>
-            Net Pay: ₹{Number(selected.net_pay || 0).toLocaleString("en-IN")}
-          </Text>
-          <PrimaryButton title="Back to Payslips" onPress={() => setSelected(null)} style={{ marginTop: 14 }} />
+          <View style={styles.netBox}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: COLORS.muted }}>Net Salary Payable</Text>
+            <Text style={{ fontSize: 20, fontWeight: "800", color: COLORS.success, marginTop: 2 }}>
+              ₹{Number(selected.net_pay || 0).toLocaleString("en-IN")}
+            </Text>
+          </View>
+          <SecondaryButton title="Back to Payslips" onPress={() => setSelected(null)} style={{ marginTop: 14 }} />
         </Card>
       </ScrollView>
     );
@@ -87,7 +90,7 @@ export function MyPayslipsScreen() {
       ListFooterComponent={
         pagination && pagination.pages > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-            <PrimaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} color="#475569" />
+            <SecondaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} />
             <Text style={{ fontSize: 12, color: COLORS.muted }}>Page {pagination.page} / {pagination.pages}</Text>
             <PrimaryButton title="Next" disabled={!pagination.has_next} onPress={() => setPage((p) => p + 1)} />
           </View>
@@ -177,7 +180,7 @@ export function NotificationsScreen() {
         keyExtractor={(n) => String(n.id)}
         ListEmptyComponent={<Text style={styles.sub}>No notifications yet.</Text>}
         renderItem={({ item }) => (
-          <Card style={!item.is_read ? { borderColor: COLORS.primary, borderWidth: 1.5 } : undefined}>
+          <Card style={!item.is_read ? { borderColor: COLORS.primary, borderWidth: 1.5, backgroundColor: COLORS.skyBg } : undefined}>
             <Text style={styles.title}>{item.title}</Text>
             <Text style={styles.sub}>{item.message}</Text>
           </Card>
@@ -312,5 +315,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "700", color: COLORS.text },
   sub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   divider: { height: 1, backgroundColor: COLORS.border, marginVertical: 10 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 10, backgroundColor: "#f8fafc", marginTop: 10, marginBottom: 10 },
+  netBox: { marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: COLORS.mintBg, borderWidth: 1, borderColor: COLORS.mintBorder },
+  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 10, backgroundColor: COLORS.inputBg, color: COLORS.text, marginTop: 10, marginBottom: 10 },
 });

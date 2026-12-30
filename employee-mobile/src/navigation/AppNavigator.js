@@ -3,6 +3,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import { COLORS } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import { LoginScreen, SplashScreen } from "../screens/AuthScreens";
 import { HomeDashboardScreen, MyProfileScreen } from "../screens/HomeAndProfileScreens";
@@ -24,7 +25,17 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: true,
-        tabBarActiveTintColor: "#ff4757",
+        headerStyle: { backgroundColor: "#FFFFFF" },
+        headerTitleStyle: { color: COLORS.text, fontWeight: "700" },
+        headerShadowVisible: false,
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: "#64748B",
+        tabBarStyle: {
+          backgroundColor: "#FFFFFF",
+          borderTopColor: COLORS.border,
+          height: 60,
+          paddingBottom: 6,
+        },
         tabBarIcon: ({ color, size }) => {
           const icons = {
             HomeDashboard: "home-outline",
@@ -60,7 +71,14 @@ export default function AppNavigator() {
           <Stack.Screen name="Login" component={LoginScreen} />
         </Stack.Navigator>
       ) : (
-        <Stack.Navigator>
+        <Stack.Navigator
+          screenOptions={{
+            headerStyle: { backgroundColor: "#FFFFFF" },
+            headerTintColor: COLORS.primary,
+            headerTitleStyle: { color: COLORS.text, fontWeight: "700" },
+            headerShadowVisible: false,
+          }}
+        >
           <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: "My Profile" }} />
           <Stack.Screen name="CheckInOut" component={CheckInOutScreen} options={{ title: "Check-In / Check-Out" }} />

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, FlatList, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 import api, { extractError } from "../services/api";
-import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+import { Card, COLORS, PrimaryButton, SecondaryButton, StatusPill } from "../components/UI";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -158,7 +158,7 @@ export function LeaveHistoryScreen() {
       ListFooterComponent={
         pagination && pagination.pages > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-            <PrimaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} color="#475569" />
+            <SecondaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} />
             <Text style={{ fontSize: 12, color: COLORS.muted }}>Page {pagination.page} / {pagination.pages}</Text>
             <PrimaryButton title="Next" disabled={!pagination.has_next} onPress={() => setPage((p) => p + 1)} />
           </View>
@@ -217,6 +217,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "700", color: COLORS.text },
   sub: { fontSize: 13, color: COLORS.muted },
   label: { fontSize: 12, fontWeight: "600", color: COLORS.text, marginTop: 8, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 10, backgroundColor: "#f8fafc", marginBottom: 10 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 1, borderColor: COLORS.border, backgroundColor: "#f8fafc" },
+  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 10, backgroundColor: COLORS.inputBg, color: COLORS.text, marginBottom: 10 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 9999, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
 });

@@ -3,7 +3,7 @@ import { Alert, Image, Platform, RefreshControl, ScrollView, StyleSheet, Text, T
 import { Ionicons } from "@expo/vector-icons";
 import api, { extractError } from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+import { Card, COLORS, PrimaryButton, SecondaryButton, StatusPill } from "../components/UI";
 
 const PHONE_RE = /^\d{10}$/;
 
@@ -22,7 +22,7 @@ function formatISTTime(iso) {
 }
 
 export function HomeDashboardScreen({ navigation }) {
-  const { employee, company } = useAuth();
+  const { user, employee, company } = useAuth();
   const [todayAtt, setTodayAtt] = useState(null);
   const [balances, setBalances] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
@@ -100,13 +100,16 @@ export function HomeDashboardScreen({ navigation }) {
       contentContainerStyle={{ padding: 16 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={loadHome} />}
     >
-      <Card style={{ backgroundColor: "#0b2231", borderColor: "#0b2231" }}>
-        <Text style={{ color: "#94a3b8", fontSize: 12 }}>{company?.name || "QoroLabs HRMS"}</Text>
-        <Text style={{ color: "#ffffff", fontSize: 20, fontWeight: "800", marginTop: 4 }}>
-          Hello, {employee?.first_name || "Employee"}!
+      <Card style={{ backgroundColor: COLORS.secondary, borderColor: COLORS.secondary }}>
+        <View style={styles.heroPill}>
+          <Text style={styles.heroPillText}>EMPLOYEE PORTAL</Text>
+        </View>
+        <Text style={{ color: "#93C5FD", fontSize: 12 }}>{company?.name || "QoroLabs HRMS"}</Text>
+        <Text style={{ color: "#FFFFFF", fontSize: 21, fontWeight: "800", marginTop: 4 }}>
+          Hello, {employee?.first_name || employee?.full_name?.split(" ")[0] || user?.full_name?.split(" ")[0] || "Employee"}!
         </Text>
-        <Text style={{ color: "#cbd5e1", fontSize: 13, marginTop: 2 }}>
-          {employee?.employee_code} • {employee?.designation_title || "Team Member"}
+        <Text style={{ color: "#CBD5E1", fontSize: 13, marginTop: 2 }}>
+          {employee?.employee_code ? `${employee.employee_code} • ` : ""}{employee?.designation_title || "Team Member"}
         </Text>
       </Card>
 
@@ -147,7 +150,9 @@ export function HomeDashboardScreen({ navigation }) {
       <View style={styles.grid}>
         {quickLinks.map((item) => (
           <TouchableOpacity key={item.route} style={styles.tile} onPress={() => navigation.navigate(item.route)}>
-            <Ionicons name={item.icon} size={22} color={COLORS.primary} />
+            <View style={styles.tileIconWrap}>
+              <Ionicons name={item.icon} size={20} color={COLORS.primary} />
+            </View>
             <Text style={styles.tileLabel}>{item.label}</Text>
             {item.badge > 0 && (
               <View style={styles.badge}>
@@ -356,12 +361,36 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.text },
   mutedText: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  balChip: { flex: 1, minWidth: 90, backgroundColor: "#f8fafc", borderRadius: 10, padding: 10, borderWidth: 1, borderColor: COLORS.border },
+  heroPill: { alignSelf: "flex-start", backgroundColor: COLORS.pillBg, borderRadius: 9999, paddingHorizontal: 10, paddingVertical: 3, marginBottom: 8 },
+  heroPillText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.8, color: COLORS.pillText },
+  balChip: { flex: 1, minWidth: 90, backgroundColor: COLORS.skyBg, borderRadius: 12, padding: 10, borderWidth: 1, borderColor: COLORS.skyBorder },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-  tile: { width: "48.5%", backgroundColor: "#fff", borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: COLORS.border, position: "relative" },
-  tileLabel: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginTop: 8 },
-  badge: { position: "absolute", top: 10, right: 10, backgroundColor: COLORS.danger, borderRadius: 99, paddingHorizontal: 6, paddingVertical: 2 },
-  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
+  tile: {
+    width: "48.5%",
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    position: "relative",
+    shadowColor: "#2B59FF",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  tileIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: COLORS.pillBg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileLabel: { fontSize: 13, fontWeight: "600", color: COLORS.text, marginTop: 10 },
+  badge: { position: "absolute", top: 10, right: 10, backgroundColor: COLORS.primary, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   label: { fontSize: 12, fontWeight: "600", color: COLORS.text, marginBottom: 4, marginTop: 6 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 10, backgroundColor: "#f8fafc", marginBottom: 10 },
+  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 10, backgroundColor: COLORS.inputBg, color: COLORS.text, marginBottom: 10 },
 });

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import api, { extractError } from "../services/api";
-import { Card, COLORS, PrimaryButton, StatusPill } from "../components/UI";
+import { Card, COLORS, PrimaryButton, SecondaryButton, StatusPill } from "../components/UI";
 
 function formatISTTime(iso) {
   if (!iso) return "—";
@@ -49,7 +49,7 @@ export function MyAttendanceScreen({ navigation }) {
         </Text>
         <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
           <PrimaryButton title="Check-In / Out" onPress={() => navigation.navigate("CheckInOut")} style={{ flex: 1 }} />
-          <PrimaryButton title="Full History" color="#475569" onPress={() => navigation.navigate("AttendanceHistory")} style={{ flex: 1 }} />
+          <SecondaryButton title="Full History" onPress={() => navigation.navigate("AttendanceHistory")} style={{ flex: 1 }} />
         </View>
       </Card>
 
@@ -189,7 +189,7 @@ export function AttendanceHistoryScreen() {
       ListFooterComponent={
         pagination && pagination.pages > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-            <PrimaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} color="#475569" />
+            <SecondaryButton title="Previous" disabled={!pagination.has_prev} onPress={() => setPage((p) => Math.max(1, p - 1))} />
             <Text style={{ fontSize: 12, color: COLORS.muted }}>Page {pagination.page} / {pagination.pages}</Text>
             <PrimaryButton title="Next" disabled={!pagination.has_next} onPress={() => setPage((p) => p + 1)} />
           </View>
@@ -205,5 +205,5 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: "700", color: COLORS.text },
   sub: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
   label: { fontSize: 12, fontWeight: "600", color: COLORS.text, marginTop: 12, marginBottom: 6 },
-  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 10, backgroundColor: "#f8fafc", marginBottom: 10 },
+  input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, padding: 10, backgroundColor: COLORS.inputBg, color: COLORS.text, marginBottom: 10 },
 });
