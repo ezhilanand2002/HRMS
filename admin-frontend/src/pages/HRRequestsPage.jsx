@@ -134,14 +134,14 @@ export default function HRRequestsPage() {
         title="HR Helpdesk & Announcements"
         subtitle="Track employee support requests and broadcast company-wide announcements."
         actions={
-          <div className="d-flex gap-2">
+          <div className="d-flex gap-2 flex-wrap">
             {canManage && (
-              <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1" onClick={() => setShowAnnModal(true)}>
+              <button type="button" className="btn btn-accent-purple btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowAnnModal(true)}>
                 <Megaphone size={15} /> Publish Announcement
               </button>
             )}
             {user?.employee_id && (
-              <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowReqModal(true)}>
+              <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowReqModal(true)}>
                 <Plus size={15} /> New HR Request
               </button>
             )}
@@ -155,7 +155,7 @@ export default function HRRequestsPage() {
         <div className="row g-3">
           {announcements.map((a) => (
             <div key={a.id} className="col-md-6">
-              <div className="hrms-card p-3 h-100 border-start border-4" style={{ borderLeftColor: "#2B59FF" }}>
+              <div className="hrms-card p-3 h-100" style={{ borderLeft: "4px solid #2B59FF" }}>
                 <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
                   <span className="fw-bold">{a.title}</span>
                   <div className="d-flex align-items-center gap-2">
@@ -224,12 +224,12 @@ export default function HRRequestsPage() {
             align: "right",
             sortable: false,
             render: (r) => (
-              <div className="btn-group btn-group-sm">
-                <button type="button" className="btn btn-outline-secondary" title="View Full Description" onClick={() => setViewReq(r)}>
+              <div className="d-inline-flex gap-1">
+                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" title="View Full Description" onClick={() => setViewReq(r)}>
                   <Eye size={14} />
                 </button>
                 {canManage && r.status !== "resolved" && (
-                  <button type="button" className="btn btn-outline-success" disabled={busy} onClick={() => resolveRequest(r.id, "resolved")}>
+                  <button type="button" className="btn btn-sm btn-outline-success rounded-pill px-2" disabled={busy} onClick={() => resolveRequest(r.id, "resolved")}>
                     Resolve
                   </button>
                 )}
@@ -303,7 +303,10 @@ export default function HRRequestsPage() {
           </div>
           <div><label className="form-label small fw-semibold">Subject *</label><input required className="form-control form-control-sm" value={reqForm.subject} onChange={(e) => setReqForm({ ...reqForm, subject: e.target.value })} /></div>
           <div><label className="form-label small fw-semibold">Description *</label><textarea required rows={4} className="form-control form-control-sm" value={reqForm.description} onChange={(e) => setReqForm({ ...reqForm, description: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Submitting..." : "Submit Request"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowReqModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Submitting..." : "Submit Request"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -319,7 +322,10 @@ export default function HRRequestsPage() {
             </select>
           </div>
           <div><label className="form-label small fw-semibold">Message *</label><textarea required rows={4} className="form-control form-control-sm" value={annForm.content} onChange={(e) => setAnnForm({ ...annForm, content: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Publishing..." : "Publish & Notify All"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowAnnModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Publishing..." : "Publish & Notify All"}</button>
+          </div>
         </form>
       </ModalDialog>
 

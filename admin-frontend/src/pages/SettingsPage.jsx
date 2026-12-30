@@ -179,7 +179,7 @@ export default function SettingsPage() {
         }
       />
 
-      <ul className="nav nav-pills gap-2">
+      <ul className="nav nav-pills flex-wrap gap-2">
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "company" ? "active" : ""}`} onClick={() => setTab("company")}>Company & Attendance Rules</button></li>
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "holidays" ? "active" : ""}`} onClick={() => setTab("holidays")}>Company Holidays</button></li>
         {isAdmin && <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "users" ? "active" : ""}`} onClick={() => setTab("users")}>Users & Roles</button></li>}
@@ -237,11 +237,11 @@ export default function SettingsPage() {
                 align: "right",
                 sortable: false,
                 render: (r) => (
-                  <div className="btn-group btn-group-sm">
-                    <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => setEditingHoliday({ ...r })} title="Edit Holiday">
+                  <div className="d-inline-flex gap-1">
+                    <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2" disabled={busy} onClick={() => setEditingHoliday({ ...r })} title="Edit Holiday">
                       <Edit3 size={14} />
                     </button>
-                    <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={() => setDeleteHolidayTarget(r)} title="Delete Holiday">
+                    <button type="button" className="btn btn-sm btn-outline-danger rounded-pill px-2" disabled={busy} onClick={() => setDeleteHolidayTarget(r)} title="Delete Holiday">
                       <Trash2 size={14} />
                     </button>
                   </div>

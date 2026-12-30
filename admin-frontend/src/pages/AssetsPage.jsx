@@ -162,17 +162,20 @@ export default function AssetsPage() {
           )
         }
       >
-        <input
-          type="search"
-          className="form-control form-control-sm"
-          style={{ maxWidth: 280 }}
-          placeholder="Search asset tag or name..."
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
+        <div className="hrms-segmented-bar" style={{ maxWidth: 320 }}>
+          <div className="flex-grow-1">
+            <input
+              type="search"
+              className="form-control form-control-sm"
+              placeholder="Search asset tag or name..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+        </div>
       </PageHeader>
 
       <DataTable
@@ -195,19 +198,19 @@ export default function AssetsPage() {
                   align: "right",
                   sortable: false,
                   render: (r) => (
-                    <div className="btn-group btn-group-sm">
-                      <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => openAssetModal(r)} title="Edit Asset">
+                    <div className="d-inline-flex gap-1">
+                      <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled={busy} onClick={() => openAssetModal(r)} title="Edit Asset">
                         <Edit3 size={14} />
                       </button>
-                      <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => openHistory(r)} title="Assignment History">
+                      <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled={busy} onClick={() => openHistory(r)} title="Assignment History">
                         <History size={14} />
                       </button>
                       {r.status === "available" ? (
-                        <button type="button" className="btn btn-outline-primary d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => { setAssignTarget(r); setAssignEmpId(""); }}>
+                        <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2 d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => { setAssignTarget(r); setAssignEmpId(""); }}>
                           <UserPlus size={14} /> Assign
                         </button>
                       ) : r.status === "assigned" ? (
-                        <button type="button" className="btn btn-outline-warning d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleReturn(r.id)}>
+                        <button type="button" className="btn btn-sm btn-outline-warning rounded-pill px-2 d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleReturn(r.id)}>
                           <RotateCcw size={14} /> Return
                         </button>
                       ) : null}
@@ -240,7 +243,10 @@ export default function AssetsPage() {
             <div className="col-4"><label className="form-label small fw-semibold">Serial #</label><input className="form-control form-control-sm" value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} /></div>
             <div className="col-4"><label className="form-label small fw-semibold">Cost (₹)</label><input type="number" min="0" className="form-control form-control-sm" value={form.purchase_cost} onChange={(e) => setForm({ ...form, purchase_cost: e.target.value })} /></div>
           </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : editingAsset ? "Save Changes" : "Save Asset"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : editingAsset ? "Save Changes" : "Save Asset"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -253,7 +259,10 @@ export default function AssetsPage() {
               {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name} ({e.employee_code})</option>)}
             </select>
           </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Assigning..." : "Confirm Assignment"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setAssignTarget(null)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Assigning..." : "Confirm Assignment"}</button>
+          </div>
         </form>
       </ModalDialog>
 

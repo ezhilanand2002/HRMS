@@ -253,10 +253,10 @@ export default function PayrollPage() {
         subtitle="Manage configurable salary structures, run monthly payroll, approve payouts, and publish payslips."
         actions={
           <div className="d-flex gap-2 flex-wrap">
-            <button type="button" className="btn btn-outline-light btn-sm d-flex align-items-center gap-1" onClick={() => openCompModal(null)}>
+            <button type="button" className="btn btn-accent-purple btn-sm d-flex align-items-center gap-1 px-3" onClick={() => openCompModal(null)}>
               <Plus size={14} /> Add Component
             </button>
-            <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1" onClick={() => setShowSalModal(true)}>
+            <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowSalModal(true)}>
               <Plus size={14} /> Set Salary
             </button>
           </div>
@@ -307,7 +307,31 @@ export default function PayrollPage() {
         </div>
       </PageHeader>
 
-      <ul className="nav nav-pills gap-2">
+      <div className="row g-3">
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-sky h-100" role="button" tabIndex={0} onClick={() => { setTab("runs"); setPage(1); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("runs"); setPage(1); } }}>
+            <div className="text-muted small fw-semibold">Payroll Runs</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{runsPagination?.total ?? runs.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Monthly cycles &amp; approvals</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-mint h-100" role="button" tabIndex={0} onClick={() => { setTab("salaries"); setPage(1); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("salaries"); setPage(1); } }}>
+            <div className="text-muted small fw-semibold">Salary Structures</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{salariesPagination?.total ?? salaries.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Employee compensation records</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-lilac h-100" role="button" tabIndex={0} onClick={() => { setTab("components"); setPage(1); }} onKeyDown={(e) => { if (e.key === "Enter") { setTab("components"); setPage(1); } }}>
+            <div className="text-muted small fw-semibold">Salary Components</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{componentsPagination?.total ?? components.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Configurable earnings &amp; deductions</div>
+          </div>
+        </div>
+      </div>
+
+      <ul className="nav nav-pills flex-wrap gap-2">
         <li className="nav-item">
           <button type="button" className={`nav-link btn-sm ${tab === "runs" ? "active" : ""}`} onClick={() => { setTab("runs"); setPage(1); }}>
             Payroll Runs
@@ -350,17 +374,17 @@ export default function PayrollPage() {
               align: "right",
               sortable: false,
               render: (r) => (
-                <div className="btn-group btn-group-sm">
-                  <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => inspectRun(r)} title="Preview Items">
+                <div className="d-inline-flex gap-1">
+                  <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled={busy} onClick={() => inspectRun(r)} title="Preview Items">
                     <Eye size={14} />
                   </button>
                   {(r.status === "draft" || r.status === "reviewed") && (
-                    <button type="button" className="btn btn-outline-success" disabled={busy} onClick={() => transitionRun(r.id, "approved")} title="Approve & Publish Payslips">
+                    <button type="button" className="btn btn-sm btn-outline-success rounded-pill px-2" disabled={busy} onClick={() => transitionRun(r.id, "approved")} title="Approve & Publish Payslips">
                       <CheckCircle size={14} />
                     </button>
                   )}
                   {r.status === "approved" && (
-                    <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => transitionRun(r.id, "paid")}>
+                    <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2" disabled={busy} onClick={() => transitionRun(r.id, "paid")}>
                       Mark Paid
                     </button>
                   )}
@@ -409,13 +433,13 @@ export default function PayrollPage() {
               align: "right",
               sortable: false,
               render: (r) => (
-                <div className="btn-group btn-group-sm">
-                  <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => openCompModal(r)} title="Edit Component">
+                <div className="d-inline-flex gap-1">
+                  <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2" disabled={busy} onClick={() => openCompModal(r)} title="Edit Component">
                     <Edit3 size={14} />
                   </button>
                   <button
                     type="button"
-                    className={`btn btn-outline-${r.is_active ? "danger" : "success"}`}
+                    className={`btn btn-sm rounded-pill px-2 btn-outline-${r.is_active ? "danger" : "success"}`}
                     disabled={busy}
                     onClick={() => setToggleCompTarget(r)}
                     title={r.is_active ? "Deactivate Component" : "Reactivate Component"}
@@ -459,7 +483,10 @@ export default function PayrollPage() {
             <div className="col-6"><label className="form-label small fw-semibold">Effective From *</label><input type="date" required className="form-control form-control-sm" value={salForm.effective_from} onChange={(e) => setSalForm({ ...salForm, effective_from: e.target.value })} /></div>
           </div>
           <div><label className="form-label small fw-semibold">Revision Reason</label><input className="form-control form-control-sm" value={salForm.revision_reason} onChange={(e) => setSalForm({ ...salForm, revision_reason: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : "Save Salary Structure"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowSalModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : "Save Salary Structure"}</button>
+          </div>
         </form>
       </ModalDialog>
 

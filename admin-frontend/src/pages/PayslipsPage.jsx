@@ -45,6 +45,30 @@ export default function PayslipsPage() {
         subtitle="Inspect, verify, and print itemized monthly salary statements."
       />
 
+      <div className="row g-3">
+        <div className="col-sm-4">
+          <div className="hrms-card hrms-pastel-sky p-3 h-100">
+            <div className="text-muted small fw-semibold">Published Payslips</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{pagination?.total ?? slips.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Available in your scope</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-card hrms-pastel-lilac p-3 h-100">
+            <div className="text-muted small fw-semibold">Latest Pay Period</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{slips[0] ? `${MONTH_NAMES[(slips[0].month || 1) - 1]} ${slips[0].year}` : "—"}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>{slips[0]?.payslip_number || "No statement issued yet"}</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-card hrms-pastel-mint p-3 h-100">
+            <div className="text-muted small fw-semibold">Latest Net Pay</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">₹{Number(slips[0]?.net_pay || 0).toLocaleString("en-IN")}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>{slips[0]?.employee_name || "Itemized INR statement"}</div>
+          </div>
+        </div>
+      </div>
+
       <DataTable
         loading={loading}
         data={slips}
@@ -79,48 +103,52 @@ export default function PayslipsPage() {
       <ModalDialog show={Boolean(selected)} title={`Payslip ${selected?.payslip_number || ""}`} size="lg" onClose={() => setSelected(null)}>
         {selected && (
           <div className="d-flex flex-column gap-3">
-            <div className="d-flex justify-content-between border-bottom pb-2">
+            <div className="hrms-card hrms-pastel-sky p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div>
                 <h5 className="fw-bold mb-0">{selected.snapshot_data?.company_name || "QoroLabs Technologies"}</h5>
                 <div className="small text-muted">Period: {MONTH_NAMES[(selected.month || 1) - 1]} {selected.year}</div>
               </div>
-              <button type="button" className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onClick={() => window.print()}>
+              <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill d-flex align-items-center gap-1 px-3" onClick={() => window.print()}>
                 <Printer size={14} /> Print
               </button>
             </div>
-            <div className="row small">
+            <div className="row small px-1">
               <div className="col-6"><strong>Employee:</strong> {selected.employee_name} ({selected.employee_code})</div>
               <div className="col-6"><strong>Department:</strong> {selected.department_name || "—"}</div>
             </div>
             <div className="row g-3">
               <div className="col-md-6">
-                <h6 className="fw-semibold text-success small text-uppercase">Earnings</h6>
-                <ul className="list-group list-group-flush small">
-                  {(selected.snapshot_data?.earnings || []).map((e, i) => (
-                    <li key={i} className="list-group-item d-flex justify-content-between px-0">
-                      <span>{e.name}</span><span>₹{Number(e.amount).toLocaleString("en-IN")}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="hrms-card p-3 h-100">
+                  <h6 className="fw-semibold text-success small text-uppercase">Earnings</h6>
+                  <ul className="list-group list-group-flush small">
+                    {(selected.snapshot_data?.earnings || []).map((e, i) => (
+                      <li key={i} className="list-group-item bg-transparent d-flex justify-content-between px-0">
+                        <span>{e.name}</span><span>₹{Number(e.amount).toLocaleString("en-IN")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
               <div className="col-md-6">
-                <h6 className="fw-semibold text-danger small text-uppercase">Deductions</h6>
-                <ul className="list-group list-group-flush small">
-                  {(selected.snapshot_data?.deductions || []).length === 0 ? (
-                    <li className="list-group-item px-0 text-muted">No deductions</li>
-                  ) : (
-                    selected.snapshot_data.deductions.map((d, i) => (
-                      <li key={i} className="list-group-item d-flex justify-content-between px-0">
-                        <span>{d.name}</span><span>₹{Number(d.amount).toLocaleString("en-IN")}</span>
-                      </li>
-                    ))
-                  )}
-                </ul>
+                <div className="hrms-card p-3 h-100">
+                  <h6 className="fw-semibold text-danger small text-uppercase">Deductions</h6>
+                  <ul className="list-group list-group-flush small">
+                    {(selected.snapshot_data?.deductions || []).length === 0 ? (
+                      <li className="list-group-item bg-transparent px-0 text-muted">No deductions</li>
+                    ) : (
+                      selected.snapshot_data.deductions.map((d, i) => (
+                        <li key={i} className="list-group-item bg-transparent d-flex justify-content-between px-0">
+                          <span>{d.name}</span><span>₹{Number(d.amount).toLocaleString("en-IN")}</span>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                </div>
               </div>
             </div>
-            <div className="p-3 rounded-3 bg-success bg-opacity-10 d-flex justify-content-between align-items-center">
+            <div className="hrms-card hrms-pastel-mint p-3 d-flex justify-content-between align-items-center">
               <span className="fw-semibold">Net Salary Payable</span>
-              <span className="fs-5 fw-bold text-success">₹{Number(selected.net_pay || 0).toLocaleString("en-IN")}</span>
+              <span className="fs-5 fw-bold text-success hrms-heading">₹{Number(selected.net_pay || 0).toLocaleString("en-IN")}</span>
             </div>
           </div>
         )}

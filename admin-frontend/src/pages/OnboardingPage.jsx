@@ -148,7 +148,7 @@ export default function OnboardingPage() {
         actions={
           canManage && (
             <div className="d-flex gap-2 flex-wrap">
-              <button type="button" className="btn btn-outline-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowExitModal(true)}>
+              <button type="button" className="btn btn-accent-purple btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowExitModal(true)}>
                 <UserMinus size={16} /> Initiate Exit
               </button>
               <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowTaskModal(true)}>
@@ -159,7 +159,7 @@ export default function OnboardingPage() {
         }
       />
 
-      <ul className="nav nav-pills gap-2">
+      <ul className="nav nav-pills flex-wrap gap-2">
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "onboarding" ? "active" : ""}`} onClick={() => { setTab("onboarding"); setPage(1); }}>Onboarding Checklists</button></li>
         {canManage && <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "offboarding" ? "active" : ""}`} onClick={() => { setTab("offboarding"); setPage(1); }}>Offboarding & Exit</button></li>}
       </ul>
@@ -244,7 +244,10 @@ export default function OnboardingPage() {
             </div>
             <div className="col-6"><label className="form-label small fw-semibold">Due Date</label><input type="date" className="form-control form-control-sm" value={taskForm.due_date} onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })} /></div>
           </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Adding..." : "Add Task"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowTaskModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Adding..." : "Add Task"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -270,7 +273,10 @@ export default function OnboardingPage() {
             <div className="col-4"><label className="form-label small fw-semibold">Last Working Day *</label><input type="date" required className="form-control form-control-sm" value={exitForm.last_working_day} onChange={(e) => setExitForm({ ...exitForm, last_working_day: e.target.value })} /></div>
           </div>
           <div><label className="form-label small fw-semibold">Reason</label><textarea rows={2} className="form-control form-control-sm" value={exitForm.reason} onChange={(e) => setExitForm({ ...exitForm, reason: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : "Initiate Offboarding"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowExitModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : "Initiate Offboarding"}</button>
+          </div>
         </form>
       </ModalDialog>
 

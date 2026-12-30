@@ -187,7 +187,7 @@ export default function ReportsPage() {
         </div>
       </PageHeader>
 
-      <ul className="nav nav-pills gap-2">
+      <ul className="nav nav-pills flex-wrap gap-2">
         {reportTabs.map((t) => (
           <li className="nav-item" key={t.id}>
             <button

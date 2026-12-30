@@ -126,32 +126,36 @@ export default function ExpensesPage() {
         }
       >
         <div className="hrms-segmented-bar" style={{ maxWidth: 480 }}>
-          <input
-            type="search"
-            className="form-control form-control-sm"
-            placeholder="Search expense or employee..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
+          <div className="flex-grow-1" style={{ minWidth: 160 }}>
+            <input
+              type="search"
+              className="form-control form-control-sm"
+              placeholder="Search expense or employee..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
           <div className="hrms-segmented-divider" />
-          <select
-            className="form-select form-select-sm"
-            style={{ maxWidth: 160 }}
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="reimbursed">Reimbursed</option>
-          </select>
+          <div style={{ minWidth: 145 }}>
+            <select
+              className="form-select form-select-sm"
+              aria-label="Filter expenses by status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="reimbursed">Reimbursed</option>
+            </select>
+          </div>
         </div>
       </PageHeader>
 
@@ -173,23 +177,23 @@ export default function ExpensesPage() {
             align: "right",
             sortable: false,
             render: (r) => (
-              <div className="btn-group btn-group-sm">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setViewExpense(r)} title="View Details">
+              <div className="d-inline-flex gap-1">
+                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" onClick={() => setViewExpense(r)} title="View Details">
                   <Eye size={14} />
                 </button>
                 {r.receipt_file_name && (
-                  <button type="button" className="btn btn-outline-secondary" onClick={() => downloadReceipt(r)} title="Download Receipt">
+                  <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" onClick={() => downloadReceipt(r)} title="Download Receipt">
                     <Download size={14} />
                   </button>
                 )}
                 {canApprove && r.status === "pending" && (
                   <>
-                    <button type="button" className="btn btn-outline-success" disabled={busy} onClick={() => handleAction(r.id, "approved")} title="Approve"><Check size={14} /></button>
-                    <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={() => handleAction(r.id, "rejected")} title="Reject"><X size={14} /></button>
+                    <button type="button" className="btn btn-sm btn-outline-success rounded-pill px-2" disabled={busy} onClick={() => handleAction(r.id, "approved")} title="Approve"><Check size={14} /></button>
+                    <button type="button" className="btn btn-sm btn-outline-danger rounded-pill px-2" disabled={busy} onClick={() => handleAction(r.id, "rejected")} title="Reject"><X size={14} /></button>
                   </>
                 )}
                 {canApprove && r.status === "approved" && (
-                  <button type="button" className="btn btn-outline-primary d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleAction(r.id, "reimbursed")}>
+                  <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2 d-inline-flex align-items-center gap-1" disabled={busy} onClick={() => handleAction(r.id, "reimbursed")}>
                     <IndianRupee size={13} /> Reimburse
                   </button>
                 )}
@@ -206,9 +210,9 @@ export default function ExpensesPage() {
               <div className="small text-muted">{viewExpense.employee_name} • {viewExpense.expense_date}</div>
               <StatusBadge status={viewExpense.status} />
             </div>
-            <div className="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
-              <span>{viewExpense.category_name}</span>
-              <strong className="fs-5">₹{Number(viewExpense.amount || 0).toLocaleString("en-IN")}</strong>
+            <div className="hrms-card hrms-pastel-sky p-3 d-flex justify-content-between align-items-center">
+              <span className="fw-medium">{viewExpense.category_name}</span>
+              <strong className="fs-5 hrms-heading">₹{Number(viewExpense.amount || 0).toLocaleString("en-IN")}</strong>
             </div>
             <div>
               <div className="small text-muted fw-semibold mb-1">Description</div>
@@ -238,7 +242,10 @@ export default function ExpensesPage() {
           </div>
           <div><label className="form-label small fw-semibold">Description</label><textarea rows={2} className="form-control form-control-sm" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           <div><label className="form-label small fw-semibold">Receipt (PDF/JPG/PNG)</label><input type="file" accept=".pdf,.png,.jpg,.jpeg" className="form-control form-control-sm" onChange={(e) => setReceipt(e.target.files?.[0] || null)} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Submitting..." : "Submit Claim"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Submitting..." : "Submit Claim"}</button>
+          </div>
         </form>
       </ModalDialog>
     </div>

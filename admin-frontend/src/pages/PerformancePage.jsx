@@ -245,11 +245,11 @@ export default function PerformancePage() {
       sortable: false,
       render: (r) =>
         canManage || r.employee_id === user?.employee_id ? (
-          <div className="btn-group btn-group-sm">
-            <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => openGoalModal(r)} title="Edit Goal">
+          <div className="d-inline-flex gap-1">
+            <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2" disabled={busy} onClick={() => openGoalModal(r)} title="Edit Goal">
               <Edit3 size={14} />
             </button>
-            <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={() => setDeleteGoalTarget(r)} title="Delete Goal">
+            <button type="button" className="btn btn-sm btn-outline-danger rounded-pill px-2" disabled={busy} onClick={() => setDeleteGoalTarget(r)} title="Delete Goal">
               <Trash2 size={14} />
             </button>
           </div>
@@ -271,11 +271,11 @@ export default function PerformancePage() {
       align: "right",
       sortable: false,
       render: (r) => (
-        <div className="btn-group btn-group-sm">
+        <div className="d-inline-flex gap-1">
           {r.employee_id === user?.employee_id && r.status === "pending_self" && (
             <button
               type="button"
-              className="btn btn-outline-primary"
+              className="btn btn-sm btn-outline-primary rounded-pill px-2"
               disabled={busy}
               onClick={() => {
                 setReviewForm({ assessment: "", rating: 4, strengths: "", improvements: "" });
@@ -288,7 +288,7 @@ export default function PerformancePage() {
           {canManage && r.status !== "finalized" && (
             <button
               type="button"
-              className="btn btn-outline-success"
+              className="btn btn-sm btn-outline-success rounded-pill px-2"
               disabled={busy}
               onClick={() => {
                 setReviewForm({ assessment: r.manager_assessment || "", rating: r.manager_rating || 4, strengths: r.strengths || "", improvements: r.improvements || "" });
@@ -320,7 +320,7 @@ export default function PerformancePage() {
         actions={
           <div className="d-flex gap-2 flex-wrap">
             {isHRAdmin && (
-              <button type="button" className="btn btn-outline-light btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowCycleModal(true)}>
+              <button type="button" className="btn btn-accent-purple btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowCycleModal(true)}>
                 <Plus size={16} /> New Cycle
               </button>
             )}
@@ -332,7 +332,7 @@ export default function PerformancePage() {
       />
 
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <ul className="nav nav-pills gap-2">
+        <ul className="nav nav-pills flex-wrap gap-2">
           <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "goals" ? "active" : ""}`} onClick={() => { setTab("goals"); setPage(1); }}>Goals & KPIs</button></li>
           <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "reviews" ? "active" : ""}`} onClick={() => { setTab("reviews"); setPage(1); }}>Reviews</button></li>
           <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "cycles" ? "active" : ""}`} onClick={() => { setTab("cycles"); setPage(1); }}>Review Cycles</button></li>
@@ -386,7 +386,10 @@ export default function PerformancePage() {
             <div className="col-4"><label className="form-label small fw-semibold">Target Value</label><input className="form-control form-control-sm" value={goalForm.target_value} onChange={(e) => setGoalForm({ ...goalForm, target_value: e.target.value })} /></div>
             <div className="col-3"><label className="form-label small fw-semibold">Weight %</label><input type="number" min="1" max="100" className="form-control form-control-sm" value={goalForm.weightage} onChange={(e) => setGoalForm({ ...goalForm, weightage: e.target.value })} /></div>
           </div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : editingGoal ? "Save Changes" : "Create Goal"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowGoalModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : editingGoal ? "Save Changes" : "Create Goal"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -398,7 +401,10 @@ export default function PerformancePage() {
             <div className="col-6"><label className="form-label small fw-semibold">End Date *</label><input type="date" required className="form-control form-control-sm" value={cycleForm.end_date} onChange={(e) => setCycleForm({ ...cycleForm, end_date: e.target.value })} /></div>
           </div>
           <div><label className="form-label small fw-semibold">Description</label><textarea rows={2} className="form-control form-control-sm" value={cycleForm.description} onChange={(e) => setCycleForm({ ...cycleForm, description: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Creating..." : "Create Cycle"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowCycleModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Creating..." : "Create Cycle"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -418,7 +424,10 @@ export default function PerformancePage() {
               <div><label className="form-label small fw-semibold">Areas of Improvement</label><input className="form-control form-control-sm" value={reviewForm.improvements} onChange={(e) => setReviewForm({ ...reviewForm, improvements: e.target.value })} /></div>
             </>
           )}
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : "Submit Review"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setReviewModal(null)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : "Submit Review"}</button>
+          </div>
         </form>
       </ModalDialog>
 
