@@ -175,9 +175,9 @@ export default function AttendancePage() {
             sortable: false,
             render: (r) =>
               r.status === "pending" ? (
-                <div className="btn-group btn-group-sm">
-                  <button type="button" className="btn btn-outline-success" disabled={busy} onClick={() => reviewCorrection(r.id, "approved")} title="Approve"><CheckCircle size={14} /></button>
-                  <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={() => reviewCorrection(r.id, "rejected")} title="Reject"><XCircle size={14} /></button>
+                <div className="d-inline-flex gap-1">
+                  <button type="button" className="btn btn-sm btn-outline-success rounded-pill px-2" disabled={busy} onClick={() => reviewCorrection(r.id, "approved")} title="Approve"><CheckCircle size={14} /></button>
+                  <button type="button" className="btn btn-sm btn-outline-danger rounded-pill px-2" disabled={busy} onClick={() => reviewCorrection(r.id, "rejected")} title="Reject"><XCircle size={14} /></button>
                 </div>
               ) : (
                 <span className="text-muted small">Reviewed</span>
@@ -187,38 +187,75 @@ export default function AttendancePage() {
       : []),
   ];
 
+  const todayCheckIn = todayAtt?.check_in_time ? todayAtt.check_in_time.slice(11, 16) : null;
+  const todayCheckOut = todayAtt?.check_out_time ? todayAtt.check_out_time.slice(11, 16) : null;
+  const pendingCorrCount = corrections.filter((c) => c.status === "pending").length;
+
   return (
     <div className="d-flex flex-column gap-4">
       <PageHeader
         eyebrow="Time & Shifts (IST)"
         title="Attendance Management"
         subtitle={
-          todayAtt?.check_in_time
-            ? `Today: In ${todayAtt.check_in_time.slice(11, 16)} ${todayAtt.check_out_time ? `• Out ${todayAtt.check_out_time.slice(11, 16)} (${todayAtt.work_hours}h)` : "• Currently clocked in"}`
+          todayCheckIn
+            ? `Today: In ${todayCheckIn} ${todayCheckOut ? `• Out ${todayCheckOut} (${todayAtt.work_hours}h)` : "• Currently clocked in"}`
             : "Monitor daily check-ins, working hours, overtime, absent staff, and correction requests."
         }
         actions={
           <div className="d-flex flex-wrap gap-2">
-            {user?.employee_id && !todayAtt?.check_in_time && (
-              <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1 px-3" disabled={busy} onClick={handleCheckIn}>
+            {user?.employee_id && !todayCheckIn && (
+              <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" disabled={busy} onClick={handleCheckIn}>
                 <LogIn size={15} /> {busy ? "Processing..." : "Check In"}
               </button>
             )}
-            {user?.employee_id && todayAtt?.check_in_time && !todayAtt?.check_out_time && (
-              <button type="button" className="btn btn-warning btn-sm d-flex align-items-center gap-1 px-3" disabled={busy} onClick={handleCheckOut}>
+            {user?.employee_id && todayCheckIn && !todayCheckOut && (
+              <button type="button" className="btn btn-warning btn-sm d-flex align-items-center gap-1 px-3 fw-semibold" disabled={busy} onClick={handleCheckOut}>
                 <LogOut size={15} /> {busy ? "Processing..." : "Check Out"}
               </button>
             )}
             {user?.employee_id && (
-              <button type="button" className="btn btn-light btn-sm" onClick={() => setShowCorrModal(true)}>
-                <Clock size={14} className="me-1" /> Request Correction
+              <button type="button" className="btn btn-accent-purple btn-sm d-flex align-items-center gap-1 px-3" onClick={() => setShowCorrModal(true)}>
+                <Clock size={14} /> Request Correction
               </button>
             )}
           </div>
         }
       />
 
-      <ul className="nav nav-pills gap-2">
+      <div className="row g-3">
+        <div className="col-6 col-xl-3">
+          <div className="hrms-kpi-card hrms-pastel-mint h-100" role="button" tabIndex={0} onClick={() => setTab("logs")} onKeyDown={(e) => e.key === "Enter" && setTab("logs")}>
+            <div className="text-muted small fw-semibold">Today (IST)</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{todayCheckIn || (user?.employee_id ? "Not In" : "Team View")}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>
+              {todayCheckOut ? `Out ${todayCheckOut} • ${todayAtt.work_hours}h` : todayCheckIn ? "Currently clocked in" : user?.employee_id ? "Ready to check in" : "Company monitoring"}
+            </div>
+          </div>
+        </div>
+        <div className="col-6 col-xl-3">
+          <div className="hrms-kpi-card hrms-pastel-sky h-100" role="button" tabIndex={0} onClick={() => setTab("logs")} onKeyDown={(e) => e.key === "Enter" && setTab("logs")}>
+            <div className="text-muted small fw-semibold">Attendance Logs</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{pagination?.total ?? records.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>{MONTH_NAMES[monthFilter - 1]} {yearFilter}</div>
+          </div>
+        </div>
+        <div className="col-6 col-xl-3">
+          <div className="hrms-kpi-card hrms-pastel-amber h-100" role="button" tabIndex={0} onClick={() => setTab("absent")} onKeyDown={(e) => e.key === "Enter" && setTab("absent")}>
+            <div className="text-muted small fw-semibold">Absent Today</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{absentPagination?.total ?? absentRows.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Click to view roster</div>
+          </div>
+        </div>
+        <div className="col-6 col-xl-3">
+          <div className="hrms-kpi-card hrms-pastel-lilac h-100" role="button" tabIndex={0} onClick={() => setTab("corrections")} onKeyDown={(e) => e.key === "Enter" && setTab("corrections")}>
+            <div className="text-muted small fw-semibold">Pending Corrections</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{pendingCorrCount}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>{corrPagination?.total ?? corrections.length} total requests</div>
+          </div>
+        </div>
+      </div>
+
+      <ul className="nav nav-pills flex-wrap gap-2">
         <li className="nav-item">
           <button type="button" className={`nav-link btn-sm ${tab === "logs" ? "active" : ""}`} onClick={() => setTab("logs")}>Attendance Logs</button>
         </li>
@@ -229,7 +266,7 @@ export default function AttendancePage() {
         </li>
         <li className="nav-item">
           <button type="button" className={`nav-link btn-sm ${tab === "corrections" ? "active" : ""}`} onClick={() => setTab("corrections")}>
-            Corrections ({corrections.filter((c) => c.status === "pending").length})
+            Corrections ({pendingCorrCount})
           </button>
         </li>
       </ul>
@@ -253,10 +290,11 @@ export default function AttendancePage() {
           }}
           exportFilename="attendance_logs.csv"
           toolbarExtras={
-            <>
+            <div className="d-flex flex-wrap gap-2">
               <select
                 className="form-select form-select-sm"
                 style={{ width: 130 }}
+                aria-label="Filter attendance by month"
                 value={monthFilter}
                 onChange={(e) => {
                   setMonthFilter(Number(e.target.value));
@@ -270,6 +308,7 @@ export default function AttendancePage() {
               <select
                 className="form-select form-select-sm"
                 style={{ width: 95 }}
+                aria-label="Filter attendance by year"
                 value={yearFilter}
                 onChange={(e) => {
                   setYearFilter(Number(e.target.value));
@@ -281,6 +320,7 @@ export default function AttendancePage() {
               <select
                 className="form-select form-select-sm"
                 style={{ width: 130 }}
+                aria-label="Filter attendance by status"
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
@@ -292,7 +332,7 @@ export default function AttendancePage() {
                 <option value="half_day">Half Day</option>
                 <option value="absent">Absent</option>
               </select>
-            </>
+            </div>
           }
         />
       )}
