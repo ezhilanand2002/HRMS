@@ -256,15 +256,15 @@ export default function EmployeesPage() {
         actions={
           <div className="d-flex gap-2">
             <div className="btn-group btn-group-sm">
-              <button type="button" className={`btn ${viewMode === "cards" ? "btn-primary" : "btn-light"}`} onClick={() => setViewMode("cards")} title="Card Grid View">
+              <button type="button" className={`btn ${viewMode === "cards" ? "btn-accent-purple" : "btn-light"}`} onClick={() => setViewMode("cards")} title="Card Grid View">
                 <LayoutGrid size={15} />
               </button>
-              <button type="button" className={`btn ${viewMode === "table" ? "btn-primary" : "btn-light"}`} onClick={() => setViewMode("table")} title="Table View">
+              <button type="button" className={`btn ${viewMode === "table" ? "btn-accent-purple" : "btn-light"}`} onClick={() => setViewMode("table")} title="Table View">
                 <List size={15} />
               </button>
             </div>
             {canWrite && (
-              <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1" onClick={openCreateModal}>
+              <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={openCreateModal}>
                 <Plus size={16} /> Add Employee
               </button>
             )}
@@ -272,8 +272,8 @@ export default function EmployeesPage() {
         }
       >
         <div className="hrms-segmented-bar">
-          <div className="d-flex align-items-center px-2 flex-grow-1">
-            <Search size={15} className="text-muted me-2" />
+          <div className="d-flex align-items-center px-2" style={{ flex: "1 1 180px", minWidth: 140 }}>
+            <Search size={15} className="text-muted me-2 flex-shrink-0" />
             <input
               type="text"
               className="form-control form-control-sm"
@@ -286,7 +286,7 @@ export default function EmployeesPage() {
             />
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 165 }}>
+          <div style={{ flex: "1 1 140px", minWidth: 120 }}>
             <select
               className="form-select form-select-sm"
               value={deptFilter}
@@ -300,7 +300,7 @@ export default function EmployeesPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 140 }}>
+          <div style={{ flex: "1 1 125px", minWidth: 110 }}>
             <select
               className="form-select form-select-sm"
               value={statusFilter}

@@ -21,22 +21,25 @@ export function ToastProvider({ children }) {
       {children}
       <div
         className="position-fixed top-0 end-0 p-3 d-flex flex-column gap-2"
-        style={{ zIndex: 2000, maxWidth: 380 }}
+        style={{ zIndex: 2000, maxWidth: 400 }}
         aria-live="polite"
       >
         {toasts.map((t) => {
-          const bg =
-            t.type === "error"
-              ? "bg-danger text-white"
-              : t.type === "warning"
-              ? "bg-warning text-dark"
-              : t.type === "info"
-              ? "bg-info text-dark"
-              : "bg-success text-white";
+          const styleMap = {
+            error: { bg: "#dc2626", color: "#ffffff" },
+            warning: { bg: "#e6ecff", color: "#0f172a" },
+            info: { bg: "#2b59ff", color: "#ffffff" },
+            success: { bg: "#059669", color: "#ffffff" },
+          };
+          const s = styleMap[t.type] || styleMap.success;
           const Icon = t.type === "error" || t.type === "warning" ? AlertTriangle : t.type === "info" ? Info : CheckCircle2;
           return (
-            <div key={t.id} className={`shadow rounded-3 px-3 py-2 d-flex align-items-center gap-2 ${bg}`}>
-              <Icon size={18} />
+            <div
+              key={t.id}
+              className="shadow-lg rounded-4 px-3 py-2 d-flex align-items-center gap-2 border border-white border-opacity-10"
+              style={{ backgroundColor: s.bg, color: s.color }}
+            >
+              <Icon size={18} className="flex-shrink-0" />
               <span className="small fw-medium flex-grow-1">{t.message}</span>
               <button
                 type="button"

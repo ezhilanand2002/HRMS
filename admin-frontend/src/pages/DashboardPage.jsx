@@ -34,8 +34,8 @@ import { useAuth } from "../context/AuthContext";
 import PageHeader from "../components/PageHeader";
 import DataTable, { StatusBadge } from "../components/DataTable";
 import { ModalDialog } from "../components/ModalDialog";
+import { HRMS_THEME } from "../styles/tokens";
 
-const CHART_COLORS = ["#ff4757", "#0ea5e9", "#10b981", "#f59e0b", "#6366f1", "#ec4899", "#14b8a6", "#f97316"];
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -67,9 +67,10 @@ export default function DashboardPage() {
   const [absentLoading, setAbsentLoading] = useState(false);
 
   const isDark = theme === "dark";
-  const gridStroke = isDark ? "#334155" : "#e4e7ec";
-  const axisTickColor = isDark ? "#cbd5e1" : "#475467";
-  const primarySeriesStroke = isDark ? "#38bdf8" : "#0f2c3f";
+  const palette = isDark ? HRMS_THEME.darkChartColors : HRMS_THEME.chartColors;
+  const gridStroke = isDark ? "#253451" : "#E2ECFF";
+  const axisTickColor = isDark ? "#CBD5E1" : "#475569";
+  const primarySeriesStroke = isDark ? "#60A5FA" : "#2B59FF";
 
   useEffect(() => {
     api.get("/departments?per_page=100").then((res) => setDepartments(res.data.items || [])).catch(() => {});
@@ -128,15 +129,16 @@ export default function DashboardPage() {
   const totalDeptHeadcount = deptDist.reduce((acc, d) => acc + (d.value || 0), 0);
 
   const kpiCards = [
-    { label: "Total Employees", value: summary.total_employees ?? 0, icon: Users, color: "#0ea5e9", onClick: () => navigate("/employees") },
-    { label: "Active Employees", value: summary.active_employees ?? 0, icon: UserCheck, color: "#10b981", onClick: () => navigate("/employees?status=active") },
-    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#0284c7", onClick: () => navigate("/attendance?status=present") },
-    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#f59e0b", onClick: () => navigate(`/leave?year=${filters.year}&status=approved`) },
+    { label: "Total Employees", value: summary.total_employees ?? 0, icon: Users, color: "#0284c7", pastel: "hrms-pastel-sky", onClick: () => navigate("/employees") },
+    { label: "Active Employees", value: summary.active_employees ?? 0, icon: UserCheck, color: "#059669", pastel: "hrms-pastel-mint", onClick: () => navigate("/employees?status=active") },
+    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#2B59FF", pastel: "hrms-pastel-lilac", onClick: () => navigate("/attendance?status=present") },
+    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#0EA5E9", pastel: "hrms-pastel-amber", onClick: () => navigate(`/leave?year=${filters.year}&status=approved`) },
     {
       label: "Absent Today",
       value: summary.absent_today ?? 0,
       icon: UserMinus,
-      color: "#ff4757",
+      color: "#dc2626",
+      pastel: "hrms-pastel-amber",
       onClick: () => {
         setAbsentPage(1);
         setShowAbsentModal(true);
@@ -146,7 +148,8 @@ export default function DashboardPage() {
       label: "Pending Leave Approvals",
       value: summary.pending_leave_approvals ?? 0,
       icon: Clock,
-      color: "#6366f1",
+      color: "#0F172A",
+      pastel: "hrms-pastel-lilac",
       onClick: () => navigate(`/leave?year=${filters.year}&status=pending`),
     },
   ];
@@ -157,6 +160,7 @@ export default function DashboardPage() {
       value: `₹${Number(summary.monthly_payroll || 0).toLocaleString("en-IN")}`,
       icon: CreditCard,
       color: "#059669",
+      pastel: "hrms-pastel-mint",
       onClick: () => navigate("/payroll"),
     });
   }
@@ -169,7 +173,7 @@ export default function DashboardPage() {
         subtitle={`Live metrics for ${MONTH_NAMES[filters.month - 1]} ${filters.year} — attendance, leave, payroll, and talent pipeline.`}
       >
         <div className="hrms-segmented-bar">
-          <div className="d-flex align-items-center px-2 flex-grow-1" style={{ minWidth: 130 }}>
+          <div className="d-flex align-items-center px-2" style={{ flex: "1 1 140px", minWidth: 120 }}>
             <Search size={15} className="text-muted me-2 flex-shrink-0" />
             <select
               className="form-select form-select-sm"
@@ -184,7 +188,7 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 120 }}>
+          <div style={{ flex: "1 1 115px", minWidth: 105 }}>
             <select
               className="form-select form-select-sm"
               value={filters.month}
@@ -197,7 +201,7 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 85 }}>
+          <div style={{ flex: "0 1 85px", minWidth: 78 }}>
             <select
               className="form-select form-select-sm"
               value={filters.year}
@@ -210,7 +214,7 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 125 }}>
+          <div style={{ flex: "1 1 115px", minWidth: 105 }}>
             <select
               className="form-select form-select-sm"
               value={filters.attendance_status}
@@ -224,7 +228,7 @@ export default function DashboardPage() {
             </select>
           </div>
           <div className="hrms-segmented-divider d-none d-md-block" />
-          <div style={{ minWidth: 120 }}>
+          <div style={{ flex: "1 1 110px", minWidth: 100 }}>
             <select
               className="form-select form-select-sm"
               value={filters.leave_status}
@@ -263,11 +267,11 @@ export default function DashboardPage() {
                 onKeyDown={(e) => e.key === "Enter" && card.onClick()}
               >
                 <div className="d-flex justify-content-between align-items-start mb-2">
-                  <div className="hrms-icon-box" style={{ backgroundColor: `${card.color}18`, color: card.color }}>
+                  <div className={`hrms-icon-box ${card.pastel}`} style={{ color: isDark ? "#f8fafc" : card.color }}>
                     <Icon size={18} />
                   </div>
                 </div>
-                <div className="fs-4 fw-bold">{loading ? "..." : card.value}</div>
+                <div className="fs-4 fw-bold hrms-heading">{loading ? "..." : card.value}</div>
                 <div className="small text-muted fw-medium">{card.label}</div>
               </div>
             </div>
@@ -316,8 +320,8 @@ export default function DashboardPage() {
         <div className="col-12 col-xl-4">
           <div className="hrms-card p-3 h-100 d-flex flex-column justify-content-between">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="fw-semibold small">Leave Requests ({filters.year})</span>
-              <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" onClick={() => navigate(`/leave?year=${filters.year}`)}>
+              <span className="fw-semibold small hrms-heading">Leave Requests ({filters.year})</span>
+              <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none text-brand fw-semibold" onClick={() => navigate(`/leave?year=${filters.year}`)}>
                 View List
               </button>
             </div>
@@ -349,7 +353,7 @@ export default function DashboardPage() {
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line type="monotone" dataKey="present" name="Present" stroke={primarySeriesStroke} strokeWidth={2.4} dot={{ r: 2.5 }} />
                 <Line type="monotone" dataKey="late" name="Late" stroke="#f59e0b" strokeWidth={2} />
-                <Line type="monotone" dataKey="absent" name="Absent" stroke="#ff4757" strokeWidth={2.2} />
+                <Line type="monotone" dataKey="absent" name="Absent" stroke="#e11d48" strokeWidth={2.2} />
               </LineChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -374,7 +378,7 @@ export default function DashboardPage() {
                       labelLine={false}
                     >
                       {deptDist.map((_, idx) => (
-                        <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                        <Cell key={idx} fill={palette[idx % palette.length]} />
                       ))}
                     </Pie>
                     <Tooltip formatter={(val, name) => [`${val} employees`, name]} />
@@ -390,7 +394,7 @@ export default function DashboardPage() {
                         <div className="d-flex align-items-center gap-2 min-w-0">
                           <span
                             className="rounded-circle flex-shrink-0"
-                            style={{ width: 10, height: 10, backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                            style={{ width: 10, height: 10, backgroundColor: palette[idx % palette.length] }}
                           />
                           <span className="text-truncate" title={item.name} style={{ maxWidth: 165 }}>
                             {item.name}
@@ -417,9 +421,9 @@ export default function DashboardPage() {
                 <YAxis tick={{ fontSize: 11, fill: axisTickColor }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="approved" name="Approved" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="pending" name="Pending" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="rejected" name="Rejected" fill="#ff4757" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="approved" name="Approved" fill="#10b981" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="pending" name="Pending" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="rejected" name="Rejected" fill="#e11d48" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -450,7 +454,7 @@ export default function DashboardPage() {
                   <XAxis dataKey="department" tick={{ fontSize: 11, fill: axisTickColor }} />
                   <YAxis domain={[0, 5]} tick={{ fontSize: 11, fill: axisTickColor }} />
                   <Tooltip />
-                  <Bar dataKey="avg_rating" name="Avg Rating" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="avg_rating" name="Avg Rating" fill={primarySeriesStroke} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>

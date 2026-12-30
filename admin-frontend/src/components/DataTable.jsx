@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Inbox, Search } from "lucide-react";
 
 export function StatusBadge({ status }) {
   const norm = String(status || "").toLowerCase();
@@ -14,9 +14,9 @@ export function StatusBadge({ status }) {
     reimbursed: "bg-success-subtle text-success",
     resolved: "bg-success-subtle text-success",
     low: "bg-secondary-subtle text-secondary",
-    normal: "bg-primary-subtle text-primary",
-    open: "bg-primary-subtle text-primary",
-    assigned: "bg-primary-subtle text-primary",
+    normal: "hrms-badge-lilac",
+    open: "hrms-badge-lilac",
+    assigned: "hrms-badge-lilac",
     reviewed: "bg-info-subtle text-info",
     interview: "bg-info-subtle text-info",
     in_progress: "bg-info-subtle text-info",
@@ -39,7 +39,7 @@ export function StatusBadge({ status }) {
   };
   const cls = map[norm] || "bg-secondary-subtle text-secondary";
   return (
-    <span className={`badge rounded-pill fw-semibold px-2 py-1 ${cls}`} style={{ fontSize: "0.73rem" }}>
+    <span className={`badge rounded-pill fw-semibold px-3 py-1 ${cls}`} style={{ fontSize: "0.72rem", letterSpacing: "0.02em" }}>
       {String(status || "—").replace(/_/g, " ").toUpperCase()}
     </span>
   );
@@ -134,9 +134,9 @@ export default function DataTable({
   }, [pagination, currentPage, totalPages]);
 
   return (
-    <div className="hrms-card">
+    <div className="hrms-card overflow-hidden">
       <div className="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div className="input-group" style={{ maxWidth: 320 }}>
+        <div className="input-group input-group-sm" style={{ maxWidth: 320 }}>
           <span className="input-group-text bg-transparent">
             <Search size={15} className="text-muted" />
           </span>
@@ -151,7 +151,7 @@ export default function DataTable({
         <div className="d-flex flex-wrap align-items-center gap-2">
           {toolbarExtras}
           {exportFilename && (
-            <button type="button" className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" onClick={handleExportCsv}>
+            <button type="button" className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 px-3" onClick={handleExportCsv}>
               <Download size={14} /> Export CSV
             </button>
           )}
@@ -182,13 +182,18 @@ export default function DataTable({
               <tr>
                 <td colSpan={columns.length} className="text-center py-5">
                   <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
-                  <span className="text-muted">Loading records...</span>
+                  <span className="text-muted fw-medium">Loading records...</span>
                 </td>
               </tr>
             ) : processed.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className="text-center py-5 text-muted">
-                  {emptyMessage}
+                  <div className="d-inline-flex flex-column align-items-center gap-2">
+                    <div className="hrms-icon-box hrms-pastel-lilac text-brand">
+                      <Inbox size={18} />
+                    </div>
+                    <span className="small fw-medium">{emptyMessage}</span>
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -231,10 +236,10 @@ export default function DataTable({
               </select>
             )}
           </div>
-          <div className="btn-group btn-group-sm" role="navigation" aria-label="Pagination">
+          <div className="d-flex align-items-center gap-1" role="navigation" aria-label="Pagination">
             <button
               type="button"
-              className="btn btn-outline-secondary"
+              className="btn btn-sm btn-outline-secondary px-3"
               disabled={!pagination.has_prev}
               onClick={() => onPageChange && onPageChange(currentPage - 1)}
             >
@@ -244,7 +249,8 @@ export default function DataTable({
               <button
                 key={p}
                 type="button"
-                className={`btn ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}`}
+                className={`btn btn-sm px-2 ${p === currentPage ? "btn-primary" : "btn-outline-secondary"}`}
+                style={{ minWidth: 30 }}
                 onClick={() => onPageChange && onPageChange(p)}
               >
                 {p}
@@ -252,7 +258,7 @@ export default function DataTable({
             ))}
             <button
               type="button"
-              className="btn btn-outline-secondary"
+              className="btn btn-sm btn-outline-secondary px-3"
               disabled={!pagination.has_next}
               onClick={() => onPageChange && onPageChange(currentPage + 1)}
             >

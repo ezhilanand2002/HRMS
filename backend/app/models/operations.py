@@ -462,3 +462,39 @@ class HRRequest(TimestampMixin, TenantMixin, db.Model):
             "resolved_at": self.resolved_at.isoformat() if self.resolved_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class DemoRequest(TimestampMixin, db.Model):
+    __tablename__ = "demo_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(150), nullable=False)
+    email = db.Column(db.String(150), nullable=False, index=True)
+    company_name = db.Column(db.String(180), nullable=False)
+    phone = db.Column(db.String(20))
+    team_size = db.Column(db.String(40))
+    preferred_date = db.Column(db.String(64))
+    notes = db.Column(db.Text)
+    source_button = db.Column(db.String(80))
+    recipient_email = db.Column(db.String(150), nullable=False, default="sales@qorolabs.com")
+    email_status = db.Column(db.String(32), nullable=False, default="pending_smtp")
+    email_error = db.Column(db.String(400))
+    sent_at = db.Column(db.DateTime)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "full_name": self.full_name,
+            "email": self.email,
+            "company_name": self.company_name,
+            "phone": self.phone,
+            "team_size": self.team_size,
+            "preferred_date": self.preferred_date,
+            "notes": self.notes,
+            "source_button": self.source_button,
+            "recipient_email": self.recipient_email,
+            "email_status": self.email_status,
+            "email_error": self.email_error,
+            "sent_at": self.sent_at.isoformat() if self.sent_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

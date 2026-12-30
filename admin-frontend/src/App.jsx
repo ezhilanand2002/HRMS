@@ -1,8 +1,9 @@
 import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider, getLandingRouteForUser, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import DashboardLayout from "./layouts/DashboardLayout";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 
@@ -31,6 +32,21 @@ function PageLoader() {
   );
 }
 
+function HomeEntry() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-vh-100 d-flex align-items-center justify-content-center text-muted">
+        <div className="spinner-border text-primary me-2" /> Loading QoroLabs HRMS...
+      </div>
+    );
+  }
+  if (user) {
+    return <Navigate to={getLandingRouteForUser(user)} replace />;
+  }
+  return <LandingPage />;
+}
+
 function ProtectedRoute({ roles, children }) {
   const { user, loading, hasRole } = useAuth();
   if (loading) {
@@ -42,7 +58,7 @@ function ProtectedRoute({ roles, children }) {
   }
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !hasRole(...roles)) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getLandingRouteForUser(user)} replace />;
   }
   return children;
 }
@@ -54,16 +70,15 @@ export default function App() {
         <BrowserRouter>
           <Suspense fallback={<PageLoader />}>
             <Routes>
+              <Route path="/" element={<HomeEntry />} />
               <Route path="/login" element={<LoginPage />} />
               <Route
-                path="/"
                 element={
                   <ProtectedRoute>
                     <DashboardLayout />
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="dashboard" element={<DashboardPage />} />
                 <Route path="employees" element={<ProtectedRoute roles={["company_admin", "hr_manager", "manager", "payroll_finance"]}><EmployeesPage /></ProtectedRoute>} />
                 <Route path="employees/:id" element={<EmployeeProfilePage />} />
@@ -82,7 +97,7 @@ export default function App() {
                 <Route path="users" element={<ProtectedRoute roles={["company_admin"]}><UsersPage /></ProtectedRoute>} />
                 <Route path="settings" element={<ProtectedRoute roles={["company_admin", "hr_manager"]}><SettingsPage /></ProtectedRoute>} />
               </Route>
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

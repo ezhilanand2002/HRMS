@@ -251,8 +251,8 @@ export default function RecruitmentPage() {
         actions={
           canManage && (
             <div className="d-flex flex-wrap gap-2">
-              <button type="button" className="btn btn-light btn-sm" onClick={() => setShowCandModal(true)}>+ Add Candidate</button>
-              <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1 px-3" onClick={openJobCreate}>
+              <button type="button" className="btn btn-accent-purple btn-sm px-3" onClick={() => setShowCandModal(true)}>+ Add Candidate</button>
+              <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={openJobCreate}>
                 <Plus size={16} /> Job Post
               </button>
             </div>
@@ -260,7 +260,31 @@ export default function RecruitmentPage() {
         }
       />
 
-      <ul className="nav nav-pills gap-2">
+      <div className="row g-3">
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-lilac h-100" role="button" tabIndex={0} onClick={() => setTab("jobs")} onKeyDown={(e) => e.key === "Enter" && setTab("jobs")}>
+            <div className="text-muted small fw-semibold">Featured Jobs</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{jobsPagination?.total ?? jobs.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Open &amp; tracked requisitions</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-sky h-100" role="button" tabIndex={0} onClick={() => setTab("candidates")} onKeyDown={(e) => e.key === "Enter" && setTab("candidates")}>
+            <div className="text-muted small fw-semibold">Candidates</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{candPagination?.total ?? candidates.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>{selectedJob ? `Filtered: ${selectedJob.title}` : "Across all openings"}</div>
+          </div>
+        </div>
+        <div className="col-sm-4">
+          <div className="hrms-kpi-card hrms-pastel-mint h-100" role="button" tabIndex={0} onClick={() => setTab("interviews")} onKeyDown={(e) => e.key === "Enter" && setTab("interviews")}>
+            <div className="text-muted small fw-semibold">Interviews</div>
+            <div className="fs-4 fw-bold hrms-heading mt-1">{intPagination?.total ?? interviews.length}</div>
+            <div className="text-muted mt-1" style={{ fontSize: "0.75rem" }}>Scheduled pipeline rounds</div>
+          </div>
+        </div>
+      </div>
+
+      <ul className="nav nav-pills flex-wrap gap-2">
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "jobs" ? "active" : ""}`} onClick={() => setTab("jobs")}>Featured Jobs ({jobsPagination?.total ?? jobs.length})</button></li>
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "candidates" ? "active" : ""}`} onClick={() => setTab("candidates")}>Candidates ({candPagination?.total ?? candidates.length})</button></li>
         <li className="nav-item"><button type="button" className={`nav-link btn-sm ${tab === "interviews" ? "active" : ""}`} onClick={() => setTab("interviews")}>Interviews ({intPagination?.total ?? interviews.length})</button></li>
@@ -278,12 +302,12 @@ export default function RecruitmentPage() {
             jobs.map((j) => (
               <div key={j.id} className="hrms-job-row">
                 <div className="d-flex align-items-center gap-3">
-                  <div className="hrms-icon-box bg-danger bg-opacity-10 text-brand">
+                  <div className="hrms-icon-box hrms-pastel-lilac text-brand">
                     <Briefcase size={20} />
                   </div>
                   <div>
-                    <div className="d-flex align-items-center gap-2">
-                      <span className="fw-bold">{j.title}</span>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <span className="fw-bold hrms-heading">{j.title}</span>
                       <StatusBadge status={j.status} />
                     </div>
                     <div className="text-muted small d-flex flex-wrap align-items-center gap-3 mt-1">
@@ -295,15 +319,15 @@ export default function RecruitmentPage() {
                   </div>
                 </div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
-                  <span className="small text-muted me-1">{j.candidate_count} Applicants</span>
+                  <span className="badge hrms-badge-lilac rounded-pill px-3 py-1">{j.candidate_count} Applicants</span>
                   {canManage && (
-                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openJobEdit(j)} title="Edit job opening">
+                    <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-2" onClick={() => openJobEdit(j)} title="Edit job opening">
                       <Edit2 size={14} />
                     </button>
                   )}
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary"
+                    className="btn btn-sm btn-primary px-3"
                     onClick={() => {
                       setSelectedJobId(String(j.id));
                       setCandPage(1);
@@ -319,9 +343,9 @@ export default function RecruitmentPage() {
           {jobsPagination && jobsPagination.pages > 1 && (
             <div className="hrms-card p-3 d-flex justify-content-between align-items-center small">
               <span className="text-muted">Page {jobsPagination.page} of {jobsPagination.pages}</span>
-              <div className="btn-group btn-group-sm">
-                <button type="button" className="btn btn-outline-secondary" disabled={!jobsPagination.has_prev} onClick={() => setJobsPage((p) => p - 1)}>Previous</button>
-                <button type="button" className="btn btn-outline-secondary" disabled={!jobsPagination.has_next} onClick={() => setJobsPage((p) => p + 1)}>Next</button>
+              <div className="d-inline-flex gap-2">
+                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-3" disabled={!jobsPagination.has_prev} onClick={() => setJobsPage((p) => p - 1)}>Previous</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-3" disabled={!jobsPagination.has_next} onClick={() => setJobsPage((p) => p + 1)}>Next</button>
               </div>
             </div>
           )}
@@ -342,10 +366,10 @@ export default function RecruitmentPage() {
           onPageChange={setCandPage}
           emptyMessage={selectedJob ? `No applicants found for ${selectedJob.title}.` : "No candidates found."}
           toolbarExtras={
-            <div className="d-flex align-items-center gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-2">
               <select
                 className="form-select form-select-sm"
-                style={{ width: 210 }}
+                style={{ width: 210, maxWidth: "100%" }}
                 value={selectedJobId}
                 onChange={(e) => {
                   setSelectedJobId(e.target.value);
@@ -361,7 +385,7 @@ export default function RecruitmentPage() {
               {selectedJobId && (
                 <button
                   type="button"
-                  className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                  className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 rounded-pill"
                   onClick={() => {
                     setSelectedJobId("");
                     setCandPage(1);
@@ -403,16 +427,16 @@ export default function RecruitmentPage() {
               align: "right",
               sortable: false,
               render: (r) => (
-                <div className="btn-group btn-group-sm">
+                <div className="d-inline-flex gap-1">
                   {r.resume_file_name && (
-                    <button type="button" className="btn btn-outline-primary" title="Download Resume" onClick={() => downloadResume(r)}>
+                    <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-2" title="Download Resume" onClick={() => downloadResume(r)}>
                       <Download size={14} />
                     </button>
                   )}
                   {canManage && (
                     <button
                       type="button"
-                      className="btn btn-outline-secondary"
+                      className="btn btn-sm btn-outline-secondary rounded-pill px-2"
                       title="Schedule Interview"
                       onClick={() => {
                         setIntForm((f) => ({ ...f, candidate_id: r.id }));
@@ -470,7 +494,10 @@ export default function RecruitmentPage() {
           </div>
           <div><label className="form-label small fw-semibold">Salary Range</label><input className="form-control form-control-sm" value={jobForm.salary_range} onChange={(e) => setJobForm({ ...jobForm, salary_range: e.target.value })} placeholder="e.g., ₹12L - ₹20L" /></div>
           <div><label className="form-label small fw-semibold">Description</label><textarea rows={3} className="form-control form-control-sm" value={jobForm.description} onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : editingJob ? "Save Job Changes" : "Publish Opening"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowJobModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : editingJob ? "Save Job Changes" : "Publish Opening"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -491,7 +518,10 @@ export default function RecruitmentPage() {
             <div className="col-6"><label className="form-label small fw-semibold">Experience (yrs)</label><input type="number" step="0.5" className="form-control form-control-sm" value={candForm.experience_years} onChange={(e) => setCandForm({ ...candForm, experience_years: e.target.value })} /></div>
           </div>
           <div><label className="form-label small fw-semibold">Resume (PDF/DOC)</label><input type="file" className="form-control form-control-sm" onChange={(e) => setResumeFile(e.target.files?.[0] || null)} /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Saving..." : "Add Candidate"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowCandModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Saving..." : "Add Candidate"}</button>
+          </div>
         </form>
       </ModalDialog>
 
@@ -517,7 +547,10 @@ export default function RecruitmentPage() {
           </div>
           <div><label className="form-label small fw-semibold">Date &amp; Time *</label><input type="datetime-local" required className="form-control form-control-sm" value={intForm.scheduled_at} onChange={(e) => setIntForm({ ...intForm, scheduled_at: e.target.value })} /></div>
           <div><label className="form-label small fw-semibold">Meeting Link / Location</label><input className="form-control form-control-sm" value={intForm.location_or_link} onChange={(e) => setIntForm({ ...intForm, location_or_link: e.target.value })} placeholder="https://meet.qorolabs.com/..." /></div>
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Scheduling..." : "Schedule Interview"}</button>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowInterviewModal(false)} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={busy}>{busy ? "Scheduling..." : "Schedule Interview"}</button>
+          </div>
         </form>
       </ModalDialog>
     </div>

@@ -225,11 +225,11 @@ export default function EmployeeProfilePage() {
     <div className="d-flex flex-column gap-4">
       <div className="hrms-card overflow-hidden">
         <div className="hrms-hero-banner rounded-0 p-4 pb-5">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 position-relative" style={{ zIndex: 1 }}>
             <div>
-              <div className="text-uppercase fw-bold small" style={{ color: "#ff8590" }}>Employee Profile</div>
+              <span className="hrms-pill-amber mb-2">EMPLOYEE PROFILE</span>
               <h3 className="fw-bold text-white mb-0">{emp.full_name}</h3>
-              <div className="small opacity-75">{emp.designation_title || "Staff"} • {emp.department_name || "General"}</div>
+              <div className="small" style={{ color: "rgba(255,255,255,0.85)" }}>{emp.designation_title || "Staff"} • {emp.department_name || "General"}</div>
             </div>
             <div className="d-flex align-items-center gap-2">
               <StatusBadge status={emp.employment_status} />

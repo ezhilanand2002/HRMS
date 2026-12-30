@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "../pages/LoginPage";
+import LandingPage, { DEMO_CONTACT_EMAIL } from "../pages/LandingPage";
 import DataTable from "../components/DataTable";
 import { ModalDialog } from "../components/ModalDialog";
 import DashboardPage from "../pages/DashboardPage";
@@ -223,5 +224,66 @@ describe("Admin Frontend Components & Integration", () => {
     await waitFor(() => {
       expect(screen.getByText("PR-2026-11")).toBeInTheDocument();
     });
+  });
+
+  it("renders LandingPage sections, opens Book a Demo modal, and submits request to backend", async () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
+      user: null,
+      theme: "light",
+      toggleTheme: vi.fn(),
+      hasRole: () => false,
+    });
+    api.post.mockResolvedValueOnce({
+      data: {
+        message: "Demo request (#1) saved for sales@qorolabs.com. Our team will contact you shortly.",
+        email_dispatched: false,
+        demo_request: { id: 1, recipient_email: "sales@qorolabs.com" },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <LandingPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("HIRE-TO-RETIRE")).toBeInTheDocument();
+    expect(DEMO_CONTACT_EMAIL).toBe("sales@qorolabs.com");
+    expect(screen.getByText("+91 99940 41819")).toBeInTheDocument();
+    expect(screen.getByText(/Durgakalani, Sembakkam, Chennai/i)).toBeInTheDocument();
+    expect(screen.getByText(/Seetharaman Salai, Salem, TN 636009/i)).toBeInTheDocument();
+
+    expect(screen.queryByText(/Interactive Sample Preview/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/15 Connected/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connected Employee Lifecycle/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Without QoroLabs vs\./i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SECURITY ARCHITECTURE/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Book a Demo/i }));
+    expect(screen.getByText("Book a QoroLabs HRMS Demo")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Full Name \*/i), { target: { value: "Karthik Raja" } });
+    fireEvent.change(screen.getByLabelText(/Work Email \*/i), { target: { value: "karthik@acme.in" } });
+    fireEvent.change(screen.getByLabelText(/Company Name \*/i), { target: { value: "Acme India" } });
+    fireEvent.change(screen.getByLabelText(/Phone \(10 digits\)/i), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send Demo Request/i }));
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        "/public/demo-requests",
+        expect.objectContaining({
+          full_name: "Karthik Raja",
+          email: "karthik@acme.in",
+          company_name: "Acme India",
+          phone: "9876543210",
+          source_button: "Hero Book a Demo",
+        })
+      );
+      expect(screen.getByText(/Demo Request Submitted \(#1\)/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Done/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Payroll \/ Finance/i }));
+    expect(screen.getByRole("link", { name: /Sign In as Payroll \/ Finance/i })).toHaveAttribute("href", "/login");
   });
 });

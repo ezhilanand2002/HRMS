@@ -128,15 +128,15 @@ export default function DashboardLayout() {
         <div className="hrms-sidebar-brand">
           <div className="d-flex align-items-center gap-2 overflow-hidden">
             <div
-              className="rounded-2 bg-brand text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: 32, height: 32 }}
+              className="rounded-3 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: 34, height: 34, background: "linear-gradient(135deg, #2B59FF 0%, #3B82F6 100%)" }}
             >
               {(company?.name || "Q")[0]}
             </div>
             {!collapsed && (
               <div className="text-truncate">
-                <div className="fw-bold text-white small text-truncate">{company?.name || "QoroLabs HRMS"}</div>
-                <div style={{ fontSize: "0.7rem", color: "#94a3b8" }}>
+                <div className="fw-bold text-white small text-truncate hrms-heading">{company?.name || "QoroLabs HRMS"}</div>
+                <div style={{ fontSize: "0.68rem", color: "#93C5FD", fontWeight: 600 }}>
                   HR Suite
                 </div>
               </div>
@@ -180,10 +180,11 @@ export default function DashboardLayout() {
           })}
         </nav>
 
-        <div className="p-2 border-top border-secondary border-opacity-25">
+        <div className="p-2 border-top border-white border-opacity-10">
           <button
             type="button"
-            className="hrms-nav-link w-100 border-0 bg-transparent text-danger"
+            className="hrms-nav-link w-100 border-0 bg-transparent"
+            style={{ color: "#fda4af" }}
             onClick={async () => {
               await logout();
               navigate("/login");
@@ -207,13 +208,13 @@ export default function DashboardLayout() {
               <Menu size={18} />
             </button>
             {hasRole("company_admin", "hr_manager", "manager", "payroll_finance") && (
-              <form onSubmit={handleQuickSearch} className="d-none d-md-flex input-group input-group-sm" style={{ width: 250 }}>
-                <span className="input-group-text bg-transparent">
+              <form onSubmit={handleQuickSearch} className="d-none d-md-flex input-group input-group-sm rounded-pill border overflow-hidden" style={{ width: 255, borderColor: "var(--border-color)" }}>
+                <span className="input-group-text bg-transparent border-0 ps-3">
                   <Search size={14} className="text-muted" />
                 </span>
                 <input
                   type="text"
-                  className="form-control"
+                  className="form-control border-0 bg-transparent shadow-none"
                   placeholder="Search employees..."
                   value={quickSearch}
                   onChange={(e) => setQuickSearch(e.target.value)}
@@ -265,17 +266,17 @@ export default function DashboardLayout() {
               >
                 <Bell size={16} />
                 {unreadCount > 0 && (
-                  <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style={{ fontSize: "0.65rem" }}>
+                  <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill text-white" style={{ fontSize: "0.65rem", backgroundColor: "#2B59FF" }}>
                     {unreadCount}
                   </span>
                 )}
               </button>
 
               {showNotifMenu && (
-                <div className="dropdown-menu dropdown-menu-end show shadow-lg p-0 mt-2" style={{ width: 320, right: 0, left: "auto" }}>
+                <div className="dropdown-menu dropdown-menu-end show shadow-lg p-0 mt-2 overflow-hidden" style={{ width: 320, right: 0, left: "auto" }}>
                   <div className="p-2 px-3 border-bottom d-flex justify-content-between align-items-center">
-                    <span className="fw-semibold small">Notifications</span>
-                    <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none" onClick={markAllRead}>
+                    <span className="fw-semibold small hrms-heading">Notifications</span>
+                    <button type="button" className="btn btn-link btn-sm p-0 text-decoration-none text-brand" onClick={markAllRead}>
                       <Check size={13} /> Mark all read
                     </button>
                   </div>
@@ -284,7 +285,7 @@ export default function DashboardLayout() {
                       <div className="p-3 text-center text-muted small">No notifications yet.</div>
                     ) : (
                       notifications.map((n) => (
-                        <div key={n.id} className={`p-2 px-3 border-bottom small ${n.is_read ? "opacity-75" : "bg-danger bg-opacity-10"}`}>
+                        <div key={n.id} className={`p-2 px-3 border-bottom small ${n.is_read ? "opacity-75" : "hrms-pastel-lilac"}`}>
                           <div className="fw-semibold">{n.title}</div>
                           <div className="text-muted" style={{ fontSize: "0.78rem" }}>{n.message}</div>
                         </div>
@@ -304,7 +305,10 @@ export default function DashboardLayout() {
                   setShowNotifMenu(false);
                 }}
               >
-                <span className="badge rounded-circle bg-brand text-white p-2" style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                <span
+                  className="badge rounded-circle text-white p-2"
+                  style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg, #2B59FF, #3B82F6)" }}
+                >
                   {(user?.full_name || "U")[0]}
                 </span>
                 <span className="d-none d-sm-inline text-start">

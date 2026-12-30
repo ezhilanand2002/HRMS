@@ -205,7 +205,7 @@ export default function UsersPage() {
         title="User Management"
         subtitle="Manage employee accounts, role assignments, departments, designations, and account status."
         actions={
-          <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1 px-3" onClick={openCreate}>
+          <button type="button" className="btn btn-light btn-sm d-flex align-items-center gap-1 px-3" onClick={openCreate}>
             <Plus size={14} /> Add User Account
           </button>
         }
@@ -399,10 +399,12 @@ export default function UsersPage() {
               <div className="hrms-card p-3 h-100">
                 <div className="d-flex justify-content-between align-items-center mb-2">
                   <div className="d-flex align-items-center gap-2">
-                    <ShieldCheck size={18} className="text-brand" />
+                    <div className="hrms-icon-box hrms-pastel-lilac text-brand" style={{ width: 34, height: 34 }}>
+                      <ShieldCheck size={17} />
+                    </div>
                     <h6 className="fw-bold mb-0">{r.display_name}</h6>
                   </div>
-                  <span className="badge bg-secondary-subtle text-secondary">{r.name}</span>
+                  <span className="badge rounded-pill hrms-badge-lilac px-3 py-1">{r.name}</span>
                 </div>
                 <p className="small text-muted mb-2">{r.description || "System RBAC role"}</p>
                 <div className="d-flex flex-wrap gap-1">
@@ -410,7 +412,7 @@ export default function UsersPage() {
                     <span className="small text-muted">Enforced via API role guards</span>
                   ) : (
                     r.permissions.map((p) => (
-                      <span key={p} className="badge bg-light text-dark border" style={{ fontSize: "0.7rem" }}>
+                      <span key={p} className="badge rounded-pill bg-light text-dark border" style={{ fontSize: "0.7rem" }}>
                         {p}
                       </span>
                     ))
@@ -425,7 +427,7 @@ export default function UsersPage() {
                 <h6 className="fw-bold mb-2">Registered Permission Catalog ({permissions.length})</h6>
                 <div className="d-flex flex-wrap gap-1">
                   {permissions.map((p) => (
-                    <span key={p.id} className="badge bg-primary-subtle text-primary" style={{ fontSize: "0.72rem" }}>
+                    <span key={p.id} className="badge rounded-pill hrms-badge-lilac" style={{ fontSize: "0.72rem" }}>
                       {p.module}: {p.code}
                     </span>
                   ))}
