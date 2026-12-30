@@ -226,7 +226,7 @@ describe("Admin Frontend Components & Integration", () => {
     });
   });
 
-  it("renders LandingPage sections, interactive demo preview, role switcher, FAQ, and mailto CTA", () => {
+  it("renders LandingPage sections, role switcher, FAQ, and mailto CTA without removed product sections", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
       user: null,
       theme: "light",
@@ -244,8 +244,11 @@ describe("Admin Frontend Components & Integration", () => {
     const demoLink = screen.getByRole("link", { name: /Book a Demo/i });
     expect(demoLink).toHaveAttribute("href", expect.stringContaining(`mailto:${DEMO_CONTACT_EMAIL}`));
 
-    fireEvent.click(screen.getByRole("button", { name: /INR Payroll & Payslips/i }));
-    expect(screen.getByText("PR-2026-11")).toBeInTheDocument();
+    expect(screen.queryByText(/Interactive Sample Preview/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/15 Connected/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connected Employee Lifecycle/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Without QoroLabs vs\./i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SECURITY ARCHITECTURE/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Payroll \/ Finance/i }));
     expect(screen.getByRole("link", { name: /Sign In as Payroll \/ Finance/i })).toHaveAttribute("href", "/login");

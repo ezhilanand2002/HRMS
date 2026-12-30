@@ -27,8 +27,8 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => {
           const styleMap = {
             error: { bg: "#dc2626", color: "#ffffff" },
-            warning: { bg: "#fde68a", color: "#451a03" },
-            info: { bg: "#2e0854", color: "#ffffff" },
+            warning: { bg: "#e6ecff", color: "#0f172a" },
+            info: { bg: "#2b59ff", color: "#ffffff" },
             success: { bg: "#059669", color: "#ffffff" },
           };
           const s = styleMap[t.type] || styleMap.success;

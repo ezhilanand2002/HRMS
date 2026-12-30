@@ -135,10 +135,10 @@ export default function LoginPage() {
         >
           <div>
             <div className="d-flex align-items-center gap-2 mb-4">
-              <div className="rounded-3 p-2 d-inline-flex" style={{ backgroundColor: "#A30AD6" }}>
+              <div className="rounded-3 p-2 d-inline-flex" style={{ background: "linear-gradient(135deg, #2B59FF 0%, #3B82F6 100%)" }}>
                 <ShieldCheck size={22} />
               </div>
-              <span className="fs-5 fw-bold hrms-heading">QoroLabs HRMS</span>
+              <span className="fs-5 fw-bold hrms-heading text-white">QoroLabs HRMS</span>
             </div>
             <div className="mb-3">
               <span className="hrms-pill-amber">HIRE-TO-RETIRE WORKSPACE</span>
@@ -152,11 +152,11 @@ export default function LoginPage() {
             className="mt-4 p-3 rounded-4 border border-white border-opacity-25"
             style={{ backgroundColor: "rgba(255, 255, 255, 0.1)" }}
           >
-            <Quote size={18} className="mb-2" style={{ color: "#fde68a" }} />
+            <Quote size={18} className="mb-2" style={{ color: "#E6ECFF" }} />
             <p className="small fst-italic mb-2 lh-base" style={{ color: "rgba(255, 255, 255, 0.94)" }}>
               "Great organizations aren't built by processes alone — they thrive when every person feels valued, trusted, and empowered to do their best work."
             </p>
-            <div className="fw-semibold" style={{ fontSize: "0.78rem", color: "#fde68a" }}>
+            <div className="fw-semibold" style={{ fontSize: "0.78rem", color: "#E6ECFF" }}>
               — QoroLabs Technologies • People &amp; Culture
             </div>
           </div>

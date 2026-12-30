@@ -129,14 +129,14 @@ export default function DashboardLayout() {
           <div className="d-flex align-items-center gap-2 overflow-hidden">
             <div
               className="rounded-3 text-white fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
-              style={{ width: 34, height: 34, background: "linear-gradient(135deg, #A30AD6 0%, #6D28D9 100%)" }}
+              style={{ width: 34, height: 34, background: "linear-gradient(135deg, #2B59FF 0%, #3B82F6 100%)" }}
             >
               {(company?.name || "Q")[0]}
             </div>
             {!collapsed && (
               <div className="text-truncate">
                 <div className="fw-bold text-white small text-truncate hrms-heading">{company?.name || "QoroLabs HRMS"}</div>
-                <div style={{ fontSize: "0.68rem", color: "#fde68a", fontWeight: 600 }}>
+                <div style={{ fontSize: "0.68rem", color: "#93C5FD", fontWeight: 600 }}>
                   HR Suite
                 </div>
               </div>
@@ -266,7 +266,7 @@ export default function DashboardLayout() {
               >
                 <Bell size={16} />
                 {unreadCount > 0 && (
-                  <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill text-white" style={{ fontSize: "0.65rem", backgroundColor: "#A30AD6" }}>
+                  <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill text-white" style={{ fontSize: "0.65rem", backgroundColor: "#2B59FF" }}>
                     {unreadCount}
                   </span>
                 )}
@@ -307,7 +307,7 @@ export default function DashboardLayout() {
               >
                 <span
                   className="badge rounded-circle text-white p-2"
-                  style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg, #2E0854, #A30AD6)" }}
+                  style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(135deg, #2B59FF, #3B82F6)" }}
                 >
                   {(user?.full_name || "U")[0]}
                 </span>

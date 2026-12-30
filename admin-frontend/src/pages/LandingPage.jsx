@@ -3,34 +3,20 @@ import { Link } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
-  Award,
-  Bell,
-  Briefcase,
-  Building2,
-  CalendarCheck,
-  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  CreditCard,
-  FileText,
-  HelpCircle,
   IndianRupee,
-  Laptop,
   Layers,
-  Lock,
   Mail,
   MapPin,
   Menu,
   Moon,
-  Receipt,
   Shield,
   ShieldCheck,
   Smartphone,
   Sun,
-  UserCheck,
-  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -42,106 +28,8 @@ const DEMO_MAILTO = `mailto:${DEMO_CONTACT_EMAIL}?subject=${encodeURIComponent("
 const HERO_HIGHLIGHTS = [
   { label: "HR Modules", value: "15+ Core", sub: "Unified Hire-to-Retire", cls: "hrms-pastel-mint", color: "#059669", icon: Layers },
   { label: "Access Control", value: "5 Roles", sub: "Backend RBAC Enforced", cls: "hrms-pastel-sky", color: "#0284c7", icon: ShieldCheck },
-  { label: "India Localization", value: "INR + IST", sub: "Decimal Payroll & Shifts", cls: "hrms-pastel-amber", color: "#b45309", icon: IndianRupee },
-  { label: "Platforms", value: "Web + App", sub: "React Web & Expo Mobile", cls: "hrms-pastel-lilac", color: "#A30AD6", icon: Smartphone },
-];
-
-const PREVIEW_TABS = {
-  dashboard: {
-    label: "Workforce Dashboard",
-    eyebrow: "WORKFORCE COMMAND CENTER",
-    title: "Real-Time Workforce, Attendance & Payroll Analytics",
-    stats: [
-      { label: "Active Employees", value: "8 Staff", bg: "hrms-pastel-mint" },
-      { label: "Workforce Roster", value: "5 Departments", bg: "hrms-pastel-sky" },
-      { label: "Sample Nov Payroll Net", value: "₹7,04,400", bg: "hrms-pastel-amber" },
-      { label: "Open Requisitions", value: "2 Openings", bg: "hrms-pastel-lilac" },
-    ],
-    rows: [
-      { col1: "EMP-0001 • Anand Sharma", col2: "Engineering • CTO", badge: "ACTIVE" },
-      { col1: "EMP-0002 • Priya Nair", col2: "Human Resources • HR Manager", badge: "ACTIVE" },
-      { col1: "EMP-0003 • Rohan Kulkarni", col2: "Engineering • Engineering Manager", badge: "ACTIVE" },
-      { col1: "EMP-0004 • Kavita Iyer", col2: "Finance & Payroll • Finance Lead", badge: "ACTIVE" },
-    ],
-  },
-  attendance: {
-    label: "IST Attendance & Shifts",
-    eyebrow: "TIME & ATTENDANCE",
-    title: "Configurable Shifts, Late Grace, Overtime & Absent Tracking",
-    stats: [
-      { label: "Shift Hours", value: "09:00 – 18:00 IST", bg: "hrms-pastel-sky" },
-      { label: "Late Grace", value: "15 Minutes", bg: "hrms-pastel-amber" },
-      { label: "Overtime Threshold", value: "480 Minutes", bg: "hrms-pastel-mint" },
-      { label: "Work Week", value: "Mon – Fri", bg: "hrms-pastel-lilac" },
-    ],
-    rows: [
-      { col1: "Anand Sharma • Bengaluru HQ", col2: "Check-in 09:02 IST • Check-out 18:15 IST", badge: "PRESENT" },
-      { col1: "Arjun Verma • Hybrid", col2: "Shift Regularization Requested", badge: "PENDING" },
-      { col1: "Night Support Rotation", col2: "Cross-midnight Check-out Calculation Supported", badge: "ACTIVE" },
-      { col1: "Dec 25 • Year End Holiday", col2: "Excluded from Absentee Calculations", badge: "APPROVED" },
-    ],
-  },
-  payroll: {
-    label: "INR Payroll & Payslips",
-    eyebrow: "DECIMAL PAYROLL ENGINE",
-    title: "Configurable Earnings, Deductions, Approvals & Itemized Payslips",
-    stats: [
-      { label: "Sample Run Code", value: "PR-2026-11", bg: "hrms-pastel-lilac" },
-      { label: "Total Gross Pay", value: "₹7,29,600", bg: "hrms-pastel-mint" },
-      { label: "Total Deductions", value: "₹25,200", bg: "hrms-pastel-amber" },
-      { label: "Net Payable", value: "₹7,04,400", bg: "hrms-pastel-sky" },
-    ],
-    rows: [
-      { col1: "PS-202611-EMP-0001 • Anand Sharma", col2: "Basic + Allowances − Deductions", badge: "PAID" },
-      { col1: "PS-202611-EMP-0002 • Priya Nair", col2: "Itemized Earnings & LWP Synced", badge: "PAID" },
-      { col1: "PS-202611-EMP-0004 • Kavita Iyer", col2: "Admin & Finance Parity Verified", badge: "PAID" },
-      { col1: "PS-202611-EMP-0005 • Arjun Verma", col2: "Published to Web & Mobile Payslips", badge: "PAID" },
-    ],
-  },
-  leave: {
-    label: "Leave & Holidays",
-    eyebrow: "LEAVE & HOLIDAY CALENDAR",
-    title: "Balances, Overlap Prevention, Multi-Level Approvals & Holidays",
-    stats: [
-      { label: "Annual Leave", value: "18 Days/Yr", bg: "hrms-pastel-mint" },
-      { label: "Sick Leave", value: "10 Days/Yr", bg: "hrms-pastel-amber" },
-      { label: "Casual Leave", value: "6 Days/Yr", bg: "hrms-pastel-sky" },
-      { label: "Holiday Sync", value: "Web + Mobile", bg: "hrms-pastel-lilac" },
-    ],
-    rows: [
-      { col1: "Arjun Verma • Casual Leave", col2: "2 Days • Pending Manager Approval", badge: "PENDING" },
-      { col1: "Sneha Reddy • Sick Leave", col2: "1 Day • Approved & Balance Updated", badge: "APPROVED" },
-      { col1: "New Year Day / Founder's Day", col2: "Company Holiday Calendar Visible to All Staff", badge: "ACTIVE" },
-      { col1: "Finance Read-Only Leave View", col2: "LWP Visibility Without Admin Overreach", badge: "NORMAL" },
-    ],
-  },
-};
-
-const MODULES_LIST = [
-  { title: "Employee Directory", desc: "Centralized profiles, documents, custom photos, department & reporting hierarchy.", icon: Users, tag: "Core" },
-  { title: "Organization Setup", desc: "Configure departments, designations, work branches, shifts, and holiday calendars.", icon: Building2, tag: "Core" },
-  { title: "User & Role Governance", desc: "Dedicated Admin account management, role permissions, lock/deactivate & token revocation.", icon: ShieldCheck, tag: "Security" },
-  { title: "Attendance & Corrections", desc: "Web & mobile punch-in/out in IST, grace/OT calculation, absent tracking & regularization.", icon: CalendarCheck, tag: "Time" },
-  { title: "Leave & Holiday Sync", desc: "Leave policies, balance accruals, optional-reason requests, overlap guards & holiday sync.", icon: CalendarDays, tag: "Time" },
-  { title: "Performance & KPIs", desc: "Appraisal cycles, weighted OKRs/KPIs, progress updates, self-assessments & manager reviews.", icon: Award, tag: "Talent" },
-  { title: "Payroll Processing", desc: "Configurable components, salary revisions, preview runs, approvals & Decimal arithmetic.", icon: CreditCard, tag: "Finance" },
-  { title: "Digital Payslips", desc: "Published monthly statements in INR with itemized earnings, deductions & print view.", icon: FileText, tag: "Finance" },
-  { title: "Recruitment Pipeline", desc: "Job postings, candidate profiles, job-filtered applicants, resumes & interview scheduling.", icon: Briefcase, tag: "Talent" },
-  { title: "Onboarding & Exit", desc: "Joining checklists, IT/document tracking, resignation records & exit clearance revocation.", icon: UserCheck, tag: "Lifecycle" },
-  { title: "Company Assets", desc: "Track laptops, monitors & hardware inventory, employee assignments, returns & history.", icon: Laptop, tag: "Operations" },
-  { title: "Expense Claims", desc: "Receipt uploads, category limits, finance/HR approvals, rejections & reimbursement logs.", icon: Receipt, tag: "Finance" },
-  { title: "HR Helpdesk & News", desc: "Full-text employee helpdesk tickets, resolution workflow & priority announcements.", icon: HelpCircle, tag: "Support" },
-  { title: "Reports & Analytics", desc: "Interactive Recharts trends and 7 exportable CSV modules with full month/year filters.", icon: Activity, tag: "Insights" },
-  { title: "Notifications & Alerts", desc: "Real-time notifications for leave actions, payroll approvals, announcements & tickets.", icon: Bell, tag: "Engagement" },
-];
-
-const LIFECYCLE_STAGES = [
-  { step: "01", title: "Recruit & Interview", desc: "Publish open requisitions, filter job applicants, upload resumes, and schedule rounds." },
-  { step: "02", title: "Onboard & Provision", desc: "Assign joining checklists, collect tax/ID documents, and allocate company laptops/assets." },
-  { step: "03", title: "Track Time & Leave", desc: "Record daily IST check-ins, manage correction requests, holidays, and leave balances." },
-  { step: "04", title: "Appraise & Grow", desc: "Set KPIs per review cycle, capture employee self-assessments, and finalize manager ratings." },
-  { step: "05", title: "Run INR Payroll", desc: "Compute gross, allowances, LWP & deductions accurately and publish payslips cleanly." },
-  { step: "06", title: "Structured Exit", desc: "Initiate offboarding clearance across HR, assets & finance with automatic access revocation." },
+  { label: "India Localization", value: "INR + IST", sub: "Decimal Payroll & Shifts", cls: "hrms-pastel-amber", color: "#2B59FF", icon: IndianRupee },
+  { label: "Platforms", value: "Web + App", sub: "React Web & Expo Mobile", cls: "hrms-pastel-lilac", color: "#2B59FF", icon: Smartphone },
 ];
 
 const ROLE_WORKSPACES = {
@@ -228,11 +116,9 @@ export default function LandingPage() {
   const { theme, toggleTheme } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
-  const [activePreview, setActivePreview] = useState("dashboard");
   const [activeRole, setActiveRole] = useState("company_admin");
   const [openFaq, setOpenFaq] = useState(0);
 
-  const previewData = PREVIEW_TABS[activePreview];
   const roleData = ROLE_WORKSPACES[activeRole];
 
   const scrollToSection = (id) => {
@@ -250,7 +136,7 @@ export default function LandingPage() {
           <Link to="/" className="d-flex align-items-center gap-2 text-decoration-none">
             <div
               className="rounded-3 d-inline-flex align-items-center justify-content-center text-white fw-bold"
-              style={{ width: 36, height: 36, background: "linear-gradient(135deg, #2E0854 0%, #A30AD6 100%)" }}
+              style={{ width: 36, height: 36, background: "linear-gradient(135deg, #2B59FF 0%, #3B82F6 100%)" }}
             >
               <ShieldCheck size={20} />
             </div>
@@ -262,24 +148,14 @@ export default function LandingPage() {
 
           {/* Desktop Menus */}
           <nav className="d-none d-lg-flex align-items-center gap-4 position-relative" aria-label="Landing Navigation">
-            <div className="position-relative">
-              <button
-                type="button"
-                className="btn btn-link text-decoration-none p-0 fw-medium d-inline-flex align-items-center gap-1"
-                style={{ color: "var(--text-primary)", fontSize: "0.95rem" }}
-                onClick={() => setOpenDropdown(openDropdown === "product" ? null : "product")}
-              >
-                Product <ChevronDown size={15} />
-              </button>
-              {openDropdown === "product" && (
-                <div className="dropdown-menu show shadow-lg p-2 mt-2" style={{ minWidth: 210 }}>
-                  <button type="button" className="dropdown-item rounded-2 py-2" onClick={() => scrollToSection("preview")}>Interactive Preview</button>
-                  <button type="button" className="dropdown-item rounded-2 py-2" onClick={() => scrollToSection("why-qorolabs")}>Why QoroLabs</button>
-                  <button type="button" className="dropdown-item rounded-2 py-2" onClick={() => scrollToSection("lifecycle")}>Hire-to-Retire Lifecycle</button>
-                  <button type="button" className="dropdown-item rounded-2 py-2" onClick={() => scrollToSection("comparison")}>Before & After Comparison</button>
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              className="btn btn-link text-decoration-none p-0 fw-medium"
+              style={{ color: "var(--text-primary)", fontSize: "0.95rem" }}
+              onClick={() => scrollToSection("why-qorolabs")}
+            >
+              Why QoroLabs
+            </button>
 
             <div className="position-relative">
               <button
@@ -309,14 +185,8 @@ export default function LandingPage() {
               )}
             </div>
 
-            <button type="button" className="btn btn-link text-decoration-none p-0 fw-medium" style={{ color: "var(--text-primary)", fontSize: "0.95rem" }} onClick={() => scrollToSection("modules")}>
-              Modules
-            </button>
             <button type="button" className="btn btn-link text-decoration-none p-0 fw-medium" style={{ color: "var(--text-primary)", fontSize: "0.95rem" }} onClick={() => scrollToSection("mobile")}>
               Mobile App
-            </button>
-            <button type="button" className="btn btn-link text-decoration-none p-0 fw-medium" style={{ color: "var(--text-primary)", fontSize: "0.95rem" }} onClick={() => scrollToSection("security")}>
-              Security
             </button>
             <button type="button" className="btn btn-link text-decoration-none p-0 fw-medium" style={{ color: "var(--text-primary)", fontSize: "0.95rem" }} onClick={() => scrollToSection("faq")}>
               FAQ
@@ -365,11 +235,9 @@ export default function LandingPage() {
 
         {mobileMenuOpen && (
           <div className="d-lg-none border-top px-3 py-3 d-flex flex-column gap-2" style={{ backgroundColor: "var(--bg-surface)" }}>
-            <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("preview")}>Product Preview</button>
-            <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("modules")}>Modules</button>
+            <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("why-qorolabs")}>Why QoroLabs</button>
             <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("roles")}>Role Portals</button>
             <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("mobile")}>Mobile App</button>
-            <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("security")}>Security</button>
             <button type="button" className="btn btn-link text-start text-decoration-none py-1" style={{ color: "var(--text-primary)" }} onClick={() => scrollToSection("faq")}>FAQ</button>
             <div className="d-flex gap-2 pt-2">
               <Link to="/login" className="btn btn-outline-primary btn-sm flex-grow-1 py-2">Sign In</Link>
@@ -417,82 +285,13 @@ export default function LandingPage() {
           </div>
 
           {/* Primary & Secondary Pill CTAs */}
-          <div className="d-flex flex-wrap justify-content-center gap-3 mb-5">
+          <div className="d-flex flex-wrap justify-content-center gap-3 mb-2">
             <Link to="/login" className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2" style={{ fontSize: "0.98rem" }}>
               Sign In to Workspace <ArrowRight size={16} />
             </Link>
             <a href={DEMO_MAILTO} className="btn btn-outline-primary px-4 py-2 d-inline-flex align-items-center gap-2" style={{ fontSize: "0.98rem" }}>
               <Mail size={16} /> Book a Demo
             </a>
-          </div>
-
-          {/* Floating Callout Pill over Product Preview */}
-          <div id="preview" className="mx-auto" style={{ maxWidth: 1020 }}>
-            <div
-              className="d-inline-flex flex-wrap align-items-center justify-content-center gap-3 px-4 py-2 rounded-pill shadow border mb-4"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-color)" }}
-            >
-              <span className="small fw-medium text-secondary">Automate your entire employee lifecycle in one place →</span>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm px-3 py-1"
-                onClick={() => scrollToSection("modules")}
-              >
-                Explore Modules
-              </button>
-            </div>
-
-            {/* Interactive Product Preview with Demo Data */}
-            <div className="hrms-landing-preview-shell text-start">
-              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                <div className="d-flex flex-wrap gap-2">
-                  {Object.entries(PREVIEW_TABS).map(([key, item]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`btn btn-sm px-3 ${activePreview === key ? "btn-primary" : "btn-light"}`}
-                      onClick={() => setActivePreview(key)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-                <span className="badge rounded-pill hrms-badge-lilac px-3 py-1">Interactive Sample Preview</span>
-              </div>
-
-              <div className="hrms-card p-3 p-md-4">
-                <div className="hrms-hero-banner mb-3 p-3 p-md-4">
-                  <span className="hrms-pill-amber mb-2">{previewData.eyebrow}</span>
-                  <h4 className="fw-bold text-white mb-0">{previewData.title}</h4>
-                </div>
-
-                <div className="row g-2 mb-3">
-                  {previewData.stats.map((st) => (
-                    <div key={st.label} className="col-6 col-md-3">
-                      <div className={`p-3 rounded-3 ${st.bg}`}>
-                        <div className="small text-secondary fw-medium">{st.label}</div>
-                        <div className="fw-bold hrms-heading fs-5" style={{ color: "var(--text-primary)" }}>{st.value}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="border rounded-3 overflow-hidden" style={{ borderColor: "var(--border-color)" }}>
-                  {previewData.rows.map((row, idx) => (
-                    <div
-                      key={row.col1}
-                      className={`d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 ${idx > 0 ? "border-top" : ""}`}
-                    >
-                      <div>
-                        <div className="fw-semibold small">{row.col1}</div>
-                        <div className="text-muted" style={{ fontSize: "0.78rem" }}>{row.col2}</div>
-                      </div>
-                      <span className="badge rounded-pill hrms-badge-lilac px-3 py-1">{row.badge}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -509,10 +308,10 @@ export default function LandingPage() {
           </div>
           <div className="row g-3">
             {[
-              { title: "Single Source of Truth", desc: "Dashboard KPIs, Absent Today modal, leave totals, and payroll runs read from shared backend calculation services.", icon: Activity, bg: "hrms-pastel-lilac", color: "#A30AD6" },
+              { title: "Single Source of Truth", desc: "Dashboard KPIs, Absent Today modal, leave totals, and payroll runs read from shared backend calculation services.", icon: Activity, bg: "hrms-pastel-lilac", color: "#2B59FF" },
               { title: "India-Ready Localization", desc: "Designed for ₹ INR payslips, 10-digit Indian contact numbers, IST shift windows, and company holiday calendars.", icon: IndianRupee, bg: "hrms-pastel-mint", color: "#059669" },
               { title: "Configurable Policies", desc: "Adjust shift timings, grace periods, overtime thresholds, leave accrual rules, and custom salary components.", icon: Layers, bg: "hrms-pastel-sky", color: "#0284c7" },
-              { title: "Multi-Company Isolation", desc: "Strict backend company_id enforcement prevents cross-organization data visibility across every endpoint.", icon: Shield, bg: "hrms-pastel-amber", color: "#b45309" },
+              { title: "Multi-Company Isolation", desc: "Strict backend company_id enforcement prevents cross-organization data visibility across every endpoint.", icon: Shield, bg: "hrms-pastel-amber", color: "#2B59FF" },
             ].map((card) => {
               const Icon = card.icon;
               return (
@@ -527,66 +326,6 @@ export default function LandingPage() {
                 </div>
               );
             })}
-          </div>
-        </div>
-      </section>
-
-      {/* Modules Grid */}
-      <section id="modules" className="hrms-landing-section">
-        <div className="hrms-landing-container">
-          <div className="text-center mb-5">
-            <span className="hrms-pill-amber mb-2">COMPLETE SUITE</span>
-            <h2 className="fw-bold mb-2">15 Connected <span className="text-brand">HRMS Modules</span></h2>
-            <p className="text-secondary mx-auto mb-0" style={{ maxWidth: 640 }}>
-              Everything your People Operations, Finance, and Management teams actually use every day — built and ready to run.
-            </p>
-          </div>
-          <div className="row g-3">
-            {MODULES_LIST.map((mod) => {
-              const Icon = mod.icon;
-              return (
-                <div key={mod.title} className="col-md-6 col-lg-4">
-                  <div className="hrms-card p-3 h-100 d-flex gap-3 align-items-start">
-                    <div className="hrms-icon-box hrms-pastel-lilac text-brand mt-1">
-                      <Icon size={18} />
-                    </div>
-                    <div className="flex-grow-1">
-                      <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
-                        <h6 className="fw-bold mb-0">{mod.title}</h6>
-                        <span className="badge rounded-pill hrms-badge-lilac" style={{ fontSize: "0.68rem" }}>{mod.tag}</span>
-                      </div>
-                      <p className="small text-secondary mb-0 lh-base">{mod.desc}</p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Employee Lifecycle */}
-      <section id="lifecycle" className="hrms-landing-section hrms-landing-section-alt">
-        <div className="hrms-landing-container">
-          <div className="text-center mb-5">
-            <span className="hrms-pill-amber mb-2">HIRE TO RETIRE</span>
-            <h2 className="fw-bold mb-2">Connected <span className="text-brand">Employee Lifecycle</span></h2>
-            <p className="text-secondary mx-auto mb-0" style={{ maxWidth: 620 }}>
-              Guide every team member seamlessly from job application and onboarding through payroll, reviews, and structured offboarding.
-            </p>
-          </div>
-          <div className="row g-3">
-            {LIFECYCLE_STAGES.map((item) => (
-              <div key={item.step} className="col-md-6 col-lg-4">
-                <div className="hrms-card p-4 h-100">
-                  <span className="badge rounded-pill px-3 py-1 mb-3 text-white" style={{ backgroundColor: "#2E0854", fontSize: "0.75rem" }}>
-                    Stage {item.step}
-                  </span>
-                  <h5 className="fw-bold mb-2">{item.title}</h5>
-                  <p className="small text-secondary mb-0 lh-base">{item.desc}</p>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -663,7 +402,7 @@ export default function LandingPage() {
                   "HR Requests, Profile Edits & Notifications",
                 ].map((feat) => (
                   <div key={feat} className="col-sm-6">
-                    <div className="d-flex align-items-center gap-2 small fw-medium">
+                    <div className="d-flex align-items-center gap-2 small fw-medium" style={{ color: "var(--text-primary)" }}>
                       <Check size={16} className="text-brand flex-shrink-0" />
                       <span>{feat}</span>
                     </div>
@@ -675,9 +414,9 @@ export default function LandingPage() {
               </a>
             </div>
             <div className="col-lg-6">
-              <div className="mx-auto p-3 rounded-4 shadow-lg" style={{ maxWidth: 340, backgroundColor: "#2E0854", color: "#ffffff" }}>
-                <div className="rounded-4 p-3" style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }}>
-                  <div className="p-3 rounded-3 mb-3 text-white" style={{ background: "linear-gradient(135deg, #2E0854, #A30AD6)" }}>
+              <div className="mx-auto p-3 rounded-4 shadow-lg" style={{ maxWidth: 340, backgroundColor: "#0F172A", color: "#ffffff" }}>
+                <div className="rounded-4 p-3" style={{ backgroundColor: "var(--bg-surface-solid)", color: "var(--text-primary)" }}>
+                  <div className="p-3 rounded-3 mb-3 text-white" style={{ background: "linear-gradient(135deg, #1E3A8A, #2B59FF)" }}>
                     <div className="small opacity-75">QoroLabs HRMS</div>
                     <div className="fw-bold fs-5">Hello, Arjun!</div>
                     <div className="small opacity-75">EMP-0005 • Senior Software Engineer</div>
@@ -707,96 +446,6 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Without vs. With Comparison */}
-      <section id="comparison" className="hrms-landing-section">
-        <div className="hrms-landing-container">
-          <div className="text-center mb-5">
-            <span className="hrms-pill-amber mb-2">IMPACT COMPARISON</span>
-            <h2 className="fw-bold mb-2">Without QoroLabs vs. <span className="text-brand">With QoroLabs</span></h2>
-          </div>
-          <div className="row g-4 mx-auto" style={{ maxWidth: 980 }}>
-            <div className="col-md-6">
-              <div className="hrms-card p-4 h-100" style={{ borderColor: "rgba(239, 68, 68, 0.35)" }}>
-                <div className="d-flex align-items-center gap-2 mb-3">
-                  <span className="badge rounded-pill bg-danger-subtle text-danger px-3 py-1">Manual Chaos</span>
-                  <h5 className="fw-bold mb-0">Without QoroLabs HRMS</h5>
-                </div>
-                <ul className="list-unstyled d-flex flex-column gap-3 mb-0 small text-secondary">
-                  {[
-                    "Employee records scattered across disconnected spreadsheets and shared folders",
-                    "Inconsistent attendance logs vs. absent counts across HR and manager reports",
-                    "Payroll net mismatches between Admin summaries and Finance sheets",
-                    "Manual email threads for leave approvals, holiday dates, and salary slips",
-                    "No strict tenant isolation or audit log tracking for sensitive salary/role changes",
-                  ].map((item) => (
-                    <li key={item} className="d-flex gap-2 align-items-start">
-                      <X size={16} className="text-danger flex-shrink-0 mt-1" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <div className="col-md-6">
-              <div className="hrms-card p-4 h-100 hrms-pastel-lilac">
-                <div className="d-flex align-items-center gap-2 mb-3">
-                  <span className="badge rounded-pill px-3 py-1 text-white" style={{ backgroundColor: "#2E0854" }}>Unified Platform</span>
-                  <h5 className="fw-bold mb-0">With QoroLabs HRMS</h5>
-                </div>
-                <ul className="list-unstyled d-flex flex-column gap-3 mb-0 small">
-                  {[
-                    "Centralized MySQL employee directory with custom avatars and document storage",
-                    "Unified IST shift attendance, automated absence evaluation & regularization",
-                    "Single authoritative Decimal payroll service ensuring Admin & Finance parity",
-                    "Self-service Web & Mobile portals for leave, holidays, expenses, and INR payslips",
-                    "5-role RBAC enforcement, revocable JWT sessions, and immutable audit trails",
-                  ].map((item) => (
-                    <li key={item} className="d-flex gap-2 align-items-start fw-medium" style={{ color: "var(--text-primary)" }}>
-                      <CheckCircle2 size={16} className="text-brand flex-shrink-0 mt-1" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Security & Multi-Tenancy */}
-      <section id="security" className="hrms-landing-section hrms-landing-section-alt">
-        <div className="hrms-landing-container">
-          <div className="text-center mb-5">
-            <span className="hrms-pill-amber mb-2">SECURITY ARCHITECTURE</span>
-            <h2 className="fw-bold mb-2">Engineered with <span className="text-brand">Strict Backend Protection</span></h2>
-            <p className="text-secondary mx-auto mb-0" style={{ maxWidth: 660 }}>
-              Authorization, company isolation, and token revocation happen inside Python Flask middleware — never relying on frontend hiding alone.
-            </p>
-          </div>
-          <div className="row g-3">
-            {[
-              { title: "Revocable JWT Sessions", desc: "Short-lived access tokens + refresh rotation queued via Axios interceptors and persistent MySQL token blocklists.", icon: Lock },
-              { title: "pbkdf2:sha256 Hashing", desc: "Salted password hashing with strong key stretching plus account lock and deactivation enforcement.", icon: ShieldCheck },
-              { title: "Strict Tenant Isolation", desc: "Authenticated company_id derived exclusively from verified JWT user scope on every query and document download.", icon: Shield },
-              { title: "Audit Logs & Validation", desc: "Audit trail across salary revisions, leave approvals, holiday updates, and role changes with strict input/file checks.", icon: FileText },
-            ].map((sec) => {
-              const Icon = sec.icon;
-              return (
-                <div key={sec.title} className="col-md-6 col-lg-3">
-                  <div className="hrms-card p-4 h-100">
-                    <div className="hrms-icon-box mb-3 hrms-pastel-sky" style={{ color: "#2E0854" }}>
-                      <Icon size={19} />
-                    </div>
-                    <h6 className="fw-bold mb-2">{sec.title}</h6>
-                    <p className="small text-secondary mb-0 lh-base">{sec.desc}</p>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       </section>
@@ -848,7 +497,7 @@ export default function LandingPage() {
               <a href={DEMO_MAILTO} className="btn btn-light px-4 py-2 d-inline-flex align-items-center gap-2">
                 <Mail size={16} /> Request Demo
               </a>
-              <Link to="/login" className="btn btn-accent-purple px-4 py-2 d-inline-flex align-items-center gap-2">
+              <Link to="/login" className="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2">
                 Sign In Now <ArrowRight size={16} />
               </Link>
             </div>
@@ -860,16 +509,6 @@ export default function LandingPage() {
       <footer className="hrms-landing-footer">
         <div className="hrms-landing-container">
           <div className="row g-4 pb-4 border-bottom">
-            <div className="col-6 col-md-4 col-lg">
-              <h6 className="fw-bold mb-3">Product</h6>
-              <ul className="list-unstyled d-flex flex-column gap-2">
-                <li><a href="#preview" onClick={(e) => { e.preventDefault(); scrollToSection("preview"); }}>Product Preview</a></li>
-                <li><a href="#modules" onClick={(e) => { e.preventDefault(); scrollToSection("modules"); }}>15 HRMS Modules</a></li>
-                <li><a href="#lifecycle" onClick={(e) => { e.preventDefault(); scrollToSection("lifecycle"); }}>Employee Lifecycle</a></li>
-                <li><a href="#comparison" onClick={(e) => { e.preventDefault(); scrollToSection("comparison"); }}>Platform Comparison</a></li>
-                <li><a href="#security" onClick={(e) => { e.preventDefault(); scrollToSection("security"); }}>Security Architecture</a></li>
-              </ul>
-            </div>
             <div className="col-6 col-md-4 col-lg">
               <h6 className="fw-bold mb-3">HR &amp; Payroll Workflows</h6>
               <ul className="list-unstyled d-flex flex-column gap-2">
@@ -890,10 +529,11 @@ export default function LandingPage() {
                 <li><a href="#roles" onClick={(e) => { e.preventDefault(); setActiveRole("employee"); scrollToSection("roles"); }}>Employee Portal</a></li>
               </ul>
             </div>
-            <div className="col-6 col-md-6 col-lg">
+            <div className="col-6 col-md-4 col-lg">
               <h6 className="fw-bold mb-3">Access &amp; Mobile</h6>
               <ul className="list-unstyled d-flex flex-column gap-2">
                 <li><Link to="/login">Workspace Sign In</Link></li>
+                <li><a href="#why-qorolabs" onClick={(e) => { e.preventDefault(); scrollToSection("why-qorolabs"); }}>Why QoroLabs</a></li>
                 <li><a href="#mobile" onClick={(e) => { e.preventDefault(); scrollToSection("mobile"); }}>Expo Mobile App</a></li>
                 <li><a href="#faq" onClick={(e) => { e.preventDefault(); scrollToSection("faq"); }}>Questions &amp; Answers</a></li>
                 <li><a href={DEMO_MAILTO}>Request Guided Demo</a></li>

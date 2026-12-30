@@ -18,8 +18,8 @@ export default function PageHeader({
                 style={{
                   fontSize: "0.68rem",
                   letterSpacing: "0.09em",
-                  backgroundColor: "rgba(253, 230, 138, 0.95)",
-                  color: "#451a03",
+                  backgroundColor: "#E6ECFF",
+                  color: "#1E3A8A",
                 }}
               >
                 {eyebrow}

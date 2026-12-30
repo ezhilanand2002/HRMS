@@ -68,9 +68,9 @@ export default function DashboardPage() {
 
   const isDark = theme === "dark";
   const palette = isDark ? HRMS_THEME.darkChartColors : HRMS_THEME.chartColors;
-  const gridStroke = isDark ? "#2f2447" : "#e6dff0";
-  const axisTickColor = isDark ? "#d4cde5" : "#4a3f62";
-  const primarySeriesStroke = isDark ? "#c94cf2" : "#2e0854";
+  const gridStroke = isDark ? "#253451" : "#E2ECFF";
+  const axisTickColor = isDark ? "#CBD5E1" : "#475569";
+  const primarySeriesStroke = isDark ? "#60A5FA" : "#2B59FF";
 
   useEffect(() => {
     api.get("/departments?per_page=100").then((res) => setDepartments(res.data.items || [])).catch(() => {});
@@ -131,8 +131,8 @@ export default function DashboardPage() {
   const kpiCards = [
     { label: "Total Employees", value: summary.total_employees ?? 0, icon: Users, color: "#0284c7", pastel: "hrms-pastel-sky", onClick: () => navigate("/employees") },
     { label: "Active Employees", value: summary.active_employees ?? 0, icon: UserCheck, color: "#059669", pastel: "hrms-pastel-mint", onClick: () => navigate("/employees?status=active") },
-    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#A30AD6", pastel: "hrms-pastel-lilac", onClick: () => navigate("/attendance?status=present") },
-    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#b45309", pastel: "hrms-pastel-amber", onClick: () => navigate(`/leave?year=${filters.year}&status=approved`) },
+    { label: "Present Today", value: summary.present_today ?? 0, icon: Clock, color: "#2B59FF", pastel: "hrms-pastel-lilac", onClick: () => navigate("/attendance?status=present") },
+    { label: "On Leave Today", value: summary.on_leave_today ?? 0, icon: CalendarOff, color: "#0EA5E9", pastel: "hrms-pastel-amber", onClick: () => navigate(`/leave?year=${filters.year}&status=approved`) },
     {
       label: "Absent Today",
       value: summary.absent_today ?? 0,
@@ -148,7 +148,7 @@ export default function DashboardPage() {
       label: "Pending Leave Approvals",
       value: summary.pending_leave_approvals ?? 0,
       icon: Clock,
-      color: "#2E0854",
+      color: "#0F172A",
       pastel: "hrms-pastel-lilac",
       onClick: () => navigate(`/leave?year=${filters.year}&status=pending`),
     },

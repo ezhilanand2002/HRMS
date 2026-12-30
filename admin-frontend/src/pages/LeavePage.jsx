@@ -240,11 +240,11 @@ export default function LeavePage() {
                 <div className={`hrms-card ${pastelClasses[idx % pastelClasses.length]} p-3 h-100`}>
                   <div className="d-flex justify-content-between align-items-center mb-2">
                     <span className="fw-semibold small">{b.leave_type_name}</span>
-                    <span className="badge rounded-pill text-white" style={{ backgroundColor: b.color || "#a30ad6" }}>{b.leave_type_code}</span>
+                    <span className="badge rounded-pill text-white" style={{ backgroundColor: b.color || "#2B59FF" }}>{b.leave_type_code}</span>
                   </div>
                   <div className="fs-4 fw-bold hrms-heading">{b.remaining_days} <span className="fs-6 fw-normal text-muted">/ {b.total_allowance} days</span></div>
                   <div className="progress mt-2" style={{ height: 5 }}>
-                    <div className="progress-bar" role="progressbar" style={{ width: `${consumedPct}%`, backgroundColor: b.color || "#a30ad6" }} aria-valuenow={consumedPct} aria-valuemin={0} aria-valuemax={100} />
+                    <div className="progress-bar" role="progressbar" style={{ width: `${consumedPct}%`, backgroundColor: b.color || "#2B59FF" }} aria-valuenow={consumedPct} aria-valuemin={0} aria-valuemax={100} />
                   </div>
                   <div className="text-muted mt-2" style={{ fontSize: "0.75rem" }}>
                     Used: {b.used_days} • Pending: {b.pending_days}

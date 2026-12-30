@@ -155,7 +155,7 @@ export default function HRRequestsPage() {
         <div className="row g-3">
           {announcements.map((a) => (
             <div key={a.id} className="col-md-6">
-              <div className="hrms-card p-3 h-100 border-start border-4" style={{ borderLeftColor: "#ff4757" }}>
+              <div className="hrms-card p-3 h-100 border-start border-4" style={{ borderLeftColor: "#2B59FF" }}>
                 <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
                   <span className="fw-bold">{a.title}</span>
                   <div className="d-flex align-items-center gap-2">

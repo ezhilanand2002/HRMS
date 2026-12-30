@@ -213,11 +213,11 @@ export default function ReportsPage() {
               <YAxis tick={{ fontSize: 12, fill: axisTickColor }} />
               <Tooltip />
               <Legend />
-              {reportType === "department" && <Bar dataKey="active_employees" name="Active Staff" fill="#ff4757" radius={[4, 4, 0, 0]} />}
+              {reportType === "department" && <Bar dataKey="active_employees" name="Active Staff" fill="#2B59FF" radius={[4, 4, 0, 0]} />}
               {reportType === "attendance" && (
                 <>
                   <Bar dataKey="present" name="Present Days" fill={barPrimary} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="absent" name="Absent Days" fill="#ff4757" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="absent" name="Absent Days" fill="#64748B" radius={[4, 4, 0, 0]} />
                 </>
               )}
               {reportType === "leave" && <Bar dataKey="approved_days" name="Approved Days" fill="#10b981" radius={[4, 4, 0, 0]} />}
